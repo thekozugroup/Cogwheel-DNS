@@ -2,7 +2,8 @@
 #
 # Cogwheel DNS — the gate, in one command.
 #
-#   sh scripts/verify.sh            run every check CI runs, in CI's order
+#   sh scripts/verify.sh            run the standard local checks
+#   sh scripts/verify.sh --browser  include Chromium on the production build
 #   sh scripts/verify.sh --list     print the commands without running them
 #
 # THIS SCRIPT IS THE CANONICAL LIST. CONTRIBUTING.md, the README and the pull
@@ -14,11 +15,9 @@
 # scrolling past it wastes your time. --keep-going runs everything and reports
 # at the end, which is what you want just before opening a pull request.
 #
-# Everything here runs with no Docker daemon, no root and no route to the
-# internet, with three exceptions that say so and skip themselves rather than
-# failing: cargo-audit and cargo-deny have to be installed once, and
-# `docker buildx build --check` needs a daemon CI has and a laptop may not.
-# A skip is reported as a skip and never as a pass.
+# Dependency installs, advisory updates and Docker metadata need network access.
+# Local tool skips are reported explicitly. When requested, browser checks
+# require a working Chromium installation for the locked Playwright version.
 #
 # POSIX sh.
 
@@ -36,15 +35,17 @@ fi
 
 usage() {
     cat <<'USAGE'
-Cogwheel DNS verification gate — everything CI checks, in CI's order.
+Cogwheel DNS local verification
 
 Usage:
-  verify.sh [--list] [--keep-going] [--no-web]
+  verify.sh [--list] [--keep-going] [--no-web | --browser]
 
 Options:
   --list        Print the commands this would run, in order, and exit.
   --keep-going  Run every check even after one fails, and report at the end.
   --no-web      Skip the apps/cogwheel-web checks (Rust only).
+  --browser     Also run Playwright on the production build. Install first with
+                (cd apps/cogwheel-web && npx playwright install --only-shell chromium)
   -h, --help    This message.
 
 Exit status: 0 everything passed, 1 something failed.
@@ -59,15 +60,21 @@ USAGE
 LIST=no
 KEEP_GOING=no
 WEB=yes
+BROWSER=no
 while [ $# -gt 0 ]; do
     case "$1" in
         --list)       LIST=yes; shift ;;
         --keep-going) KEEP_GOING=yes; shift ;;
         --no-web)     WEB=no; shift ;;
+        --browser)    BROWSER=yes; shift ;;
         -h|--help)    usage; exit 0 ;;
         *)            usage >&2; printf 'error: unknown option: %s\n' "$1" >&2; exit 1 ;;
     esac
 done
+if [ "$WEB" = no ] && [ "$BROWSER" = yes ]; then
+    printf '%s\n' 'error: --browser requires web checks' >&2
+    exit 1
+fi
 
 PASSED=''
 FAILED=''
@@ -168,6 +175,9 @@ if [ "$WEB" = yes ]; then
     step web-lint  npm --prefix apps/cogwheel-web run lint
     step web-test  npm --prefix apps/cogwheel-web test
     step web-build npm --prefix apps/cogwheel-web run build
+    if [ "$BROWSER" = yes ]; then
+        step web-browser npm --prefix apps/cogwheel-web run test:browser
+    fi
 else
     skip web '--no-web'
 fi

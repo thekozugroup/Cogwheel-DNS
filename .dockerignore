@@ -21,6 +21,8 @@ target
 **/target
 **/node_modules
 apps/cogwheel-web/dist
+apps/cogwheel-web/test-results
+apps/cogwheel-web/playwright-report
 **/*.tsbuildinfo
 coverage
 
