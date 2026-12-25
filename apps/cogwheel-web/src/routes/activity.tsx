@@ -1,5 +1,5 @@
 import React from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { ActivityIcon, SearchXIcon, Trash2Icon } from "lucide-react";
 import { api, errorMessage, type Device, type StreamQueryEvent } from "@/lib/api";
 import { clearLogConsequences, whySentence } from "@/lib/derive";
@@ -36,8 +36,6 @@ import {
   type Held,
   type Row,
   type RowAction,
-  type Verdict,
-  VERDICTS,
   streamWords,
 } from "./activity/model";
 import {
@@ -51,74 +49,18 @@ import {
   VerdictCell,
 } from "./activity/rows";
 import { QueryFilters } from "./activity/filters";
+import { useQueryFilters } from "./activity/use-query-filters";
 
 /** How long a still mouse over the list keeps holding it. */
 const POINTER_IDLE_MS = 15_000;
 
-/**
- * The filters are in the URL — `?q=`, `?verdict=`, `?client=` (an address, or
- * `unnamed`) — so a link can open the log already filtered. Overview's "Show
- * in Activity" linked to `?q=youtube.com&verdict=blocked` and landed on the
- * whole unfiltered log.
- */
 export function ActivityScreen() {
   const { devices } = useSnapshot("devices");
+  const { filters, filtered, clearFilters, fields } = useQueryFilters();
 
-  const [params, setParams] = useSearchParams();
-  const [device, setDevice] = React.useState(() => params.get("client") || "all");
-  const [verdict, setVerdict] = React.useState<Verdict>(() => {
-    const asked = params.get("verdict");
-    return VERDICTS.find((option) => option === asked) ?? "all";
-  });
-  const [search, setSearch] = React.useState(() => params.get("q") ?? "");
-  React.useEffect(() => {
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        const set = (key: string, value: string | null) => (value ? next.set(key, value) : next.delete(key));
-        set("q", search.trim() || null);
-        set("verdict", verdict === "all" ? null : verdict);
-        set("client", device === "all" ? null : device);
-        return next.toString() === current.toString() ? current : next;
-      },
-      { replace: true },
-    );
-  }, [device, search, setParams, verdict]);
-
-  const filters = React.useMemo<Filters>(
-    () => ({
-      client: device !== "all" && device !== "unnamed" ? device : undefined,
-      unnamed: device === "unnamed" ? true : undefined,
-      blocked: verdict === "all" ? undefined : verdict === "blocked",
-      q: search.trim() || undefined,
-    }),
-    [device, search, verdict],
-  );
-
-  const filtered = device !== "all" || verdict !== "all" || filters.q !== undefined;
-
-  const clearFilters = React.useCallback(() => {
-    setDevice("all");
-    setVerdict("all");
-    setSearch("");
-  }, []);
-
-  // Built here rather than inside the feed, which renders a few times a second
-  // while the stream runs: an element React has already seen is passed through
-  // untouched, so the filters are not rendered again with every batch of rows.
-  const [initiallyOpen] = React.useState(() => params.has("client") || params.has("verdict"));
-  const controls = (
-    <QueryFilters
-      device={device}
-      devices={devices}
-      initiallyOpen={initiallyOpen}
-      onDevice={setDevice}
-      onSearch={setSearch}
-      onVerdict={setVerdict}
-      search={search}
-      verdict={verdict}
-    />
-  );
+  // Build the controls outside the live feed so that new query batches
+  // can reuse the same React element.
+  const controls = <QueryFilters devices={devices} {...fields} />;
 
   return (
     <PageShell>
@@ -285,15 +227,26 @@ function QueryFeed({
   // not whether anything is received.
   const stream = useQueryStream(true, onFrames);
 
-  // History. Debounced because the search field drives it keystroke by
-  // keystroke, and every filter is answered by the server, not in the browser.
+  const previousHistory = React.useRef({ filters, attempt });
   React.useEffect(() => {
+    const previous = previousHistory.current;
+    previousHistory.current = { filters, attempt };
+    const textOnly =
+      previous.attempt === attempt &&
+      previous.filters.q !== filters.q &&
+      previous.filters.client === filters.client &&
+      previous.filters.unnamed === filters.unnamed &&
+      previous.filters.blocked === filters.blocked;
+
     const controller = new AbortController();
+    // A zero-delay task lets StrictMode cancel its first effect setup before
+    // it starts a request. Only text edits wait for the debounce interval.
     const timer = window.setTimeout(() => {
       setLoading(true);
       api
         .queries({ ...filters, limit: ACTIVITY_PAGE_SIZE }, { signal: controller.signal })
         .then((page) => {
+          if (controller.signal.aborted) return;
           // Rows held so far were held under the previous filters. The page
           // has every one of them that was logged; the rest are the newest
           // few seconds the writer has not flushed, kept if they still match.
@@ -311,13 +264,13 @@ function QueryFeed({
           setError(null);
         })
         .catch((cause) => {
-          if (cause instanceof DOMException && cause.name === "AbortError") return;
+          if (controller.signal.aborted || (cause instanceof DOMException && cause.name === "AbortError")) return;
           setError(errorMessage(cause));
         })
         .finally(() => {
           if (!controller.signal.aborted) setLoading(false);
         });
-    }, 250);
+    }, textOnly ? 250 : 0);
 
     return () => {
       window.clearTimeout(timer);
@@ -602,7 +555,14 @@ function QueryFeed({
           ? "Nothing in the log matches them, and nothing that does has arrived since."
           : "Nothing that matches them has arrived since this page was opened.",
         action: (
-          <Button onClick={onClearFilters} size="sm" variant="outline">
+          <Button
+            onClick={() => {
+              onClearFilters();
+              retry();
+            }}
+            size="sm"
+            variant="outline"
+          >
             Clear filters
           </Button>
         ),
@@ -641,7 +601,7 @@ function QueryFeed({
       description:
         "Point a device's DNS at the address on Overview, then reload a page on it — the queries land here within seconds.",
     };
-  }, [answeredBefore, clearedAt, filtered, live, logging, onClearFilters]);
+  }, [answeredBefore, clearedAt, filtered, live, logging, onClearFilters, retry]);
 
   const shown = React.useMemo(() => feed.rows.slice(0, visible), [feed.rows, visible]);
 
