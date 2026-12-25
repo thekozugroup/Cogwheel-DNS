@@ -183,6 +183,36 @@ test("system appearance follows the OS while the phone menu is closed", async ({
   await expect(menu).toHaveAttribute("aria-expanded", "false");
 });
 
+test("Activity reads a deep link immediately and coalesces typed searches", async ({ page }) => {
+  const searches: (string | null)[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === "/api/v1/queries") searches.push(url.searchParams.get("q"));
+  });
+  // Measure the debounce with a controlled clock, independent of CI speed.
+  await page.clock.pauseAt(new Date((now + 60) * 1000));
+  await page.goto(origin + "/activity?q=doubleclick");
+  const search = page.getByRole("searchbox", { name: "Domain contains" });
+  // React can briefly keep the lazy screen's fallback mounted. Advance
+  // in small ticks so we can observe the very first history request.
+  await expect.poll(async () => {
+    await page.clock.runFor(40);
+    return search.isVisible();
+  }, { intervals: [40] }).toBe(true);
+  await expect(search).toHaveValue("doubleclick");
+  await page.clock.runFor(50);
+  await expect.poll(() => searches).toEqual(["doubleclick"]);
+
+  for (const value of ["m", "ma", "mail"]) {
+    await search.fill(value);
+    await expect(page).toHaveURL(origin + "/activity?q=" + value);
+    await page.clock.runFor(100);
+  }
+  expect(searches).toEqual(["doubleclick"]);
+  await page.clock.runFor(200);
+  await expect.poll(() => searches).toEqual(["doubleclick", "mail"]);
+});
+
 test("list controls wrap below the name at 320px with doubled text", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 680 });
   await page.goto(origin + "/lists");
