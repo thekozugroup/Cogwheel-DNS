@@ -41,23 +41,7 @@ const badgeVariants = tv({
         "[a&]:hover:bg-accent",
         "[a&]:hover:text-accent-foreground",
       ],
-      /**
-       * Status badges are the §3.3 "Tint" pattern: a 400 accent as the surface
-       * and border, with the readable 700/300 partner as the label. The 400
-       * token is never the text: green-400 lettering on a green-400/10 tint
-       * measured 1.65:1 and yellow-400 on yellow-400/10 1.49:1, both far under
-       * §7's 4.5:1.
-       *
-       * Hover deepens the hairline rather than the fill on purpose: a heavier
-       * tint drags the 700-on-tint ratios down (green-700 on green-400/20 is
-       * 4.29:1, under AA), while the border carries no text.
-       *
-       * Computed ratios at the /10 tint, label on tint over --card:
-       *   success  green-700 / light 4.60:1   green-300 / dark 12.29:1
-       *   warning  yellow-700 / light 4.69:1  yellow-300 / dark 12.71:1
-       *   info     neutral-700 / light 9.58:1 neutral-300 / dark 11.85:1
-       *   destructive red-700 / light 5.78:1  red-300 / dark 9.80:1 (at /5)
-       */
+      // Status labels use the foreground token over a light tint.
       success: [
         "bg-success/10",
         "text-success-foreground",

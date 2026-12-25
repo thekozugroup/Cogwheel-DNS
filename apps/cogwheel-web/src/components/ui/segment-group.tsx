@@ -40,6 +40,7 @@ export const SegmentGroup = (props: SegmentGroupProps) => {
     variant = "default",
     className,
     children,
+    "aria-label": label,
     ...rest
   } = props;
 
@@ -48,6 +49,7 @@ export const SegmentGroup = (props: SegmentGroupProps) => {
       className={cn(
         "group/segment-group relative",
         "flex gap-0.5",
+        "data-[variant=default]:rounded-full data-[variant=default]:bg-muted data-[variant=default]:p-1",
         "isolate",
         "data-[orientation=vertical]:flex-col",
         "data-disabled:opacity-64",
@@ -55,16 +57,15 @@ export const SegmentGroup = (props: SegmentGroupProps) => {
         "data-[orientation=horizontal]:data-[variant=underline]:border-b",
         "data-[orientation=vertical]:data-[variant=underline]:border-l",
         className,
-        // Last, so a caller's `border-border` cannot undo it: the group's edge
-        // is a control edge and takes the 3:1 --input token, not the 1.26:1
-        // hairline cards use.
-        "border-input"
       )}
       data-slot="segment-group"
       data-variant={variant}
       orientation={orientation}
       {...rest}
     >
+      {label && !rest["aria-labelledby"] ? (
+        <ArkSegmentGroup.Label className="sr-only">{label}</ArkSegmentGroup.Label>
+      ) : null}
       {children}
     </ArkSegmentGroup.Root>
   );
@@ -82,7 +83,7 @@ export const SegmentGroupItem = (
         "inline-flex items-center justify-center",
         "cursor-pointer select-none",
         "data-[orientation=vertical]:w-full data-[orientation=vertical]:justify-start",
-        "rounded-[calc(var(--radius-lg)-3px)]",
+        "min-h-8 rounded-full",
         "text-muted-foreground",
         "transition-[color,background-color] duration-150",
         "hover:bg-accent hover:text-foreground",

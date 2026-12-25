@@ -141,7 +141,7 @@ export function AddList({
       >
         <fieldset>
           <legend className="sr-only">How much to block</legend>
-          <div className="-mt-3 divide-y divide-border">
+          <div className="space-y-1">
             {tiers.map((entry) => (
               <ChoiceRow
                 checked={choice === entry.value}
@@ -166,7 +166,7 @@ export function AddList({
         </fieldset>
 
         {choice === "more" ? (
-          <div className="space-y-6 ps-7 pt-3">
+          <div className="mt-4 min-w-0 space-y-4 rounded-2xl bg-muted p-3 @min-[36rem]/card:p-4">
             <SelectField
               hint="Fills in the fields below. Or leave it, and type your own."
               label="Preset"
@@ -182,7 +182,7 @@ export function AddList({
               placeholder={presets.length > 0 ? "Choose a preset…" : "Loading presets…"}
               value={preset}
             />
-            <FieldRow>
+            <FieldRow className="gap-3 sm:grid-cols-1 @min-[36rem]/card:grid-cols-2">
               <FormField error={submitted ? nameProblem : undefined} label="Name" required>
                 <Input
                   autoComplete="off"
@@ -206,7 +206,7 @@ export function AddList({
                 />
               </FormField>
             </FieldRow>
-            <FieldRow>
+            <FieldRow className="gap-3 sm:grid-cols-1 @min-[36rem]/card:grid-cols-2">
               <SelectField
                 hint={`How the file is written — guessing wrong loads zero rules. ${LIST_KIND_HINT}`}
                 label="Format"
@@ -259,7 +259,13 @@ function ChoiceRow({
   onSelect: () => void;
 }) {
   return (
-    <label className={cn("flex items-start gap-3 py-3", disabled ? "cursor-default" : "cursor-pointer")}>
+    <label
+      className={cn(
+        "flex min-h-11 items-start gap-3 rounded-xl p-3",
+        checked ? "bg-accent" : "bg-surface",
+        disabled ? "cursor-default" : "cursor-pointer hover:bg-accent",
+      )}
+    >
       <input
         checked={checked}
         className="mt-0.5 size-4 shrink-0 accent-foreground"
@@ -270,11 +276,11 @@ function ChoiceRow({
         value={value}
       />
       <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
           <span className={cn("font-medium text-sm", disabled ? "text-muted-foreground" : "text-foreground")}>
             {label}
           </span>
-          <span className="text-muted-foreground text-xs">{detail}</span>
+          <span className="min-w-0 wrap-anywhere text-muted-foreground text-xs">{detail}</span>
         </span>
         <span className="block text-muted-foreground text-sm">{what}</span>
       </span>

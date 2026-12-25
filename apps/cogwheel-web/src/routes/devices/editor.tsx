@@ -273,7 +273,7 @@ export function DeviceEditor({
   return (
     <form
       aria-label={title}
-      className="scroll-mt-6 rounded-xl"
+      className="scroll-mt-6 rounded-3xl"
       id="device-form"
       noValidate
       onSubmit={(event) => void submit(event)}
@@ -302,37 +302,38 @@ export function DeviceEditor({
         title={title}
       >
         <div className="space-y-6">
-          {/* Capped by what they hold. A device name is a few words and an IP
-              is fifteen characters; neither is 1,000px wide. */}
-          <FormField className="max-w-md" error={nameError} label="Name" required>
-            <Input
-              autoComplete="off"
-              onChange={(event) => set({ name: event.target.value })}
-              placeholder="Kitchen iPad"
-              ref={nameRef}
-              value={draft.name}
-            />
-          </FormField>
-          <FormField
-            className="max-w-xs"
-            error={ipError}
-            hint="The address this device gets from your router."
-            label="IP address"
-            required
-          >
-            <Input
-              autoComplete="off"
-              inputMode="decimal"
-              onBlur={() => setIpTouched(true)}
-              onChange={(event) => set({ ip_address: event.target.value })}
-              placeholder="192.168.1.42"
-              ref={ipRef}
-              spellCheck={false}
-              value={draft.ip_address}
-            />
-          </FormField>
+          <div className="grid max-w-3xl items-start gap-3 @min-[34rem]/card:grid-cols-2">
+            <FormField className="min-w-0" error={nameError} label="Name" required>
+              <Input
+                autoComplete="off"
+                onChange={(event) => set({ name: event.target.value })}
+                placeholder="Kitchen iPad"
+                ref={nameRef}
+                value={draft.name}
+              />
+            </FormField>
+            <FormField
+              className="min-w-0"
+              error={ipError}
+              hint="The address this device gets from your router."
+              label="IP address"
+              required
+            >
+              <Input
+                autoCapitalize="none"
+                autoComplete="off"
+                autoCorrect="off"
+                onBlur={() => setIpTouched(true)}
+                onChange={(event) => set({ ip_address: event.target.value })}
+                placeholder="192.168.1.42"
+                ref={ipRef}
+                spellCheck={false}
+                value={draft.ip_address}
+              />
+            </FormField>
+          </div>
 
-          <div className="flex max-w-md items-start justify-between gap-4">
+          <div className="flex max-w-3xl items-start justify-between gap-3 rounded-2xl bg-surface p-3">
             <div className="min-w-0">
               <p className="font-medium text-foreground text-sm" id={ids.filtering}>
                 Filtering
@@ -349,8 +350,8 @@ export function DeviceEditor({
             />
           </div>
 
-          <fieldset aria-describedby={listsError ? ids.listsError : undefined} className="space-y-1">
-            <legend className="mb-1 font-medium text-foreground text-sm">Lists</legend>
+          <fieldset aria-describedby={listsError ? ids.listsError : undefined} className="min-w-0 max-w-3xl space-y-1">
+            <legend className="mb-2 font-semibold text-foreground text-base">Lists</legend>
             <Radio
               checked={draft.mode === "all"}
               label="Use all household lists"
@@ -364,16 +365,16 @@ export function DeviceEditor({
               onSelect={() => chooseMode("some")}
             />
             {draft.mode === "some" ? (
-              <div className="space-y-1 ps-6">
+              <div className="rounded-xl bg-muted ps-3">
                 {enabledLists.length === 0 ? (
                   <p className="py-1 text-muted-foreground text-sm">No lists are enabled yet.</p>
                 ) : (
                   enabledLists.map((list, index) => (
-                    <label className="flex items-center gap-2 py-1 text-sm" key={list.id}>
+                    <label className="flex min-h-11 cursor-pointer items-center gap-2 py-1 pe-3 text-sm" key={list.id}>
                       <input
                         aria-invalid={listsError ? true : undefined}
                         checked={draft.lists.includes(list.id)}
-                        className="size-4 accent-foreground"
+                        className="size-4 shrink-0 accent-foreground"
                         onChange={(event) =>
                           setDraft((current) => ({
                             ...current,
@@ -385,7 +386,7 @@ export function DeviceEditor({
                         ref={index === 0 ? firstListRef : undefined}
                         type="checkbox"
                       />
-                      {list.name}
+                      <span className="min-w-0 wrap-anywhere">{list.name}</span>
                     </label>
                   ))
                 )}
@@ -405,18 +406,18 @@ export function DeviceEditor({
             ) : null}
           </fieldset>
 
-          <section aria-labelledby={ids.rules} className="space-y-3">
+          <section aria-labelledby={ids.rules} className="@container/rule-form max-w-3xl space-y-3">
             <div>
-              <h3 className="font-medium text-foreground text-sm" id={ids.rules}>
+              <h3 className="font-semibold text-foreground text-base" id={ids.rules}>
                 Rules for this device
               </h3>
               <p className="text-muted-foreground text-sm">
                 They come before every list and household rule. Saved with the device.
               </p>
             </div>
-            <div className="flex flex-wrap items-start gap-x-3 gap-y-4">
+            <div className="grid grid-cols-1 items-start gap-3 @min-[17rem]/rule-form:grid-cols-[minmax(0,1fr)_auto] @min-[32rem]/rule-form:grid-cols-[minmax(0,1fr)_auto_auto]">
               <DomainField
-                className="max-w-md flex-1 basis-64"
+                className="col-span-full min-w-0 @min-[32rem]/rule-form:col-span-1"
                 error={ruleError}
                 inputRef={ruleRef}
                 onChange={(value) => {
@@ -443,13 +444,13 @@ export function DeviceEditor({
             {rows.length > 0 ? (
               <ul
                 aria-label={`Rules for ${draft.name.trim() || "this device"}`}
-                className="max-w-2xl divide-y divide-border"
+                className="space-y-1"
               >
                 {rows.map((rule) => (
-                  <li className="flex min-h-11 items-center gap-3 py-1.5" key={rule.domain}>
+                  <li className="flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-surface px-3 py-1" key={rule.domain}>
                     <span
                       className={cn(
-                        "min-w-0 flex-1 font-mono text-sm [overflow-wrap:anywhere]",
+                        "min-w-0 flex-1 basis-28 font-mono text-sm [overflow-wrap:anywhere]",
                         rule.change === "removed" && "text-muted-foreground line-through",
                       )}
                     >
@@ -550,7 +551,12 @@ function Radio({
   onSelect: () => void;
 }) {
   return (
-    <label className="flex items-start gap-2 py-1 text-sm">
+    <label
+      className={cn(
+        "flex min-h-11 cursor-pointer items-start gap-2 rounded-xl p-3 text-sm hover:bg-accent",
+        checked ? "bg-accent" : "bg-surface",
+      )}
+    >
       <input
         checked={checked}
         className="mt-0.5 size-4 shrink-0 accent-foreground"

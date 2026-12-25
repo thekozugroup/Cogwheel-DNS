@@ -13,9 +13,9 @@ import { SCREEN_SHORTCUTS_BOUND } from "@/lib/nav";
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state";
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
-const SIDEBAR_WIDTH = "16rem";
-const SIDEBAR_WIDTH_MOBILE = "18rem";
-const SIDEBAR_WIDTH_ICON = "3rem";
+const SIDEBAR_WIDTH = "clamp(248px, 16.5rem, 340px)";
+const SIDEBAR_WIDTH_MOBILE = "min(20rem, calc(100vw - 24px))";
+const SIDEBAR_WIDTH_ICON = "max(84px, 5rem)";
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";
 /** The id the trigger's aria-controls points at, in both forms. */
 export const SIDEBAR_ID = "app-sidebar";
@@ -36,7 +36,7 @@ interface SidebarProviderProps extends React.ComponentProps<"div"> {
   /**
    * The default open state of the sidebar.
    *
-   * @default true
+   * Uses a saved preference or the initial viewport width.
    */
   defaultOpen?: boolean;
   /**
@@ -51,7 +51,7 @@ interface SidebarProviderProps extends React.ComponentProps<"div"> {
 
 export const SidebarProvider = (props: SidebarProviderProps) => {
   const {
-    defaultOpen = true,
+    defaultOpen,
     open: openProp,
     onOpenChange: setOpenProp,
     className,
@@ -62,7 +62,16 @@ export const SidebarProvider = (props: SidebarProviderProps) => {
   const isMobile = useIsMobile();
   const [openMobile, setOpenMobile] = React.useState(false);
 
-  const [_open, _setOpen] = React.useState(defaultOpen);
+  const [_open, _setOpen] = React.useState(() => {
+    if (defaultOpen !== undefined) return defaultOpen;
+    try {
+      const saved = document.cookie.split("; ").find((item) => item.startsWith(`${SIDEBAR_COOKIE_NAME}=`));
+      if (saved) return saved === `${SIDEBAR_COOKIE_NAME}=true`;
+    } catch {
+      // A blocked preference cookie must not break navigation.
+    }
+    return window.matchMedia("(min-width: 64rem)").matches;
+  });
   const open = openProp ?? _open;
   const setOpen = React.useCallback(
     (value: boolean | ((value: boolean) => boolean)) => {
@@ -73,8 +82,11 @@ export const SidebarProvider = (props: SidebarProviderProps) => {
         _setOpen(openState);
       }
 
-      // biome-ignore lint/suspicious/noDocumentCookie: Persist the sidebar state across reloads.
-      document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
+      try {
+        document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}; SameSite=Lax`;
+      } catch {
+        // Navigation works in-memory when cookies are disabled.
+      }
     },
     [setOpenProp, open]
   );
@@ -138,10 +150,10 @@ export const SidebarProvider = (props: SidebarProviderProps) => {
     <SidebarContext.Provider value={contextValue}>
       <ark.div
         className={cn(
-          "group/sidebar-wrapper",
+          "group/sidebar-wrapper canvas",
           "flex",
-          "min-h-svh w-full",
-          "md:grid md:h-svh md:min-h-0",
+          "h-dvh min-h-0 w-full",
+          "md:grid",
           "md:grid-cols-[var(--sidebar-track)_minmax(0,1fr)]",
           "md:transition-[grid-template-columns] md:duration-200",
           "motion-reduce:transition-none!",
@@ -192,7 +204,7 @@ export const Sidebar = (props: SidebarProps) => {
           className={cn(
             "w-(--sidebar-width)",
             "p-0",
-            "bg-sidebar",
+            "frost rounded-e-3xl border-0 bg-sidebar pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]",
             "text-sidebar-foreground"
           )}
           data-mobile="true"
@@ -213,7 +225,7 @@ export const Sidebar = (props: SidebarProps) => {
               Shark's "Sidebar" / "Displays the mobile sidebar." described the
               widget to the person inside it; "Menu" is what it is to them. */}
           <SheetHeader className="sr-only" title="Menu" />
-          <ark.div className="flex size-full flex-col">{children}</ark.div>
+          <ark.div className="flex size-full min-h-0 flex-col overflow-y-auto">{children}</ark.div>
         </SheetContent>
       </Sheet>
     );
@@ -224,7 +236,7 @@ export const Sidebar = (props: SidebarProps) => {
   return (
     <ark.aside
       aria-label="Sidebar"
-      className={cn("group peer", "hidden md:block", "min-w-0", "text-sidebar-foreground")}
+      className="group peer hidden min-h-0 min-w-0 py-[16px] ps-[16px] text-sidebar-foreground md:block"
       data-collapsible={state === "collapsed" ? "icon" : ""}
       data-slot="sidebar"
       data-state={state}
@@ -232,18 +244,14 @@ export const Sidebar = (props: SidebarProps) => {
     >
       <ark.div
         className={cn(
-          "sticky top-0",
-          "h-svh w-full",
-          "flex",
-          "overflow-hidden",
-          "border-e",
+          "flex size-full overflow-hidden rounded-[28px]",
           className
         )}
         data-slot="sidebar-container"
         {...rest}
       >
         <ark.div
-          className={cn("size-full min-w-0", "flex flex-col", "bg-sidebar")}
+          className="frost flex size-full min-w-0 flex-col overflow-x-hidden overflow-y-auto bg-sidebar"
           data-sidebar="sidebar"
           data-slot="sidebar-inner"
         >
@@ -268,7 +276,7 @@ export const SidebarTrigger = (
 
   return (
     <IconButton
-      aria-controls={SIDEBAR_ID}
+      aria-controls={isMobile && !openMobile ? undefined : SIDEBAR_ID}
       aria-expanded={expanded}
       aria-haspopup={isMobile ? "dialog" : undefined}
       className={className}
@@ -283,7 +291,7 @@ export const SidebarTrigger = (
       tooltipPlacement="bottom"
       {...rest}
     >
-      <PanelLeftIcon aria-hidden className="rtl:rotate-180" />
+      <PanelLeftIcon aria-hidden className="size-[18px] rtl:rotate-180" />
     </IconButton>
   );
 };
@@ -297,7 +305,7 @@ export const SidebarInset = (props: React.ComponentProps<typeof ark.div>) => {
 
   return (
     <ark.div
-      className={cn("relative flex w-full min-w-0 flex-1 flex-col bg-background", className)}
+      className={cn("relative flex min-h-0 w-full min-w-0 flex-1 flex-col", className)}
       data-slot="sidebar-inset"
       {...rest}
     />
@@ -330,17 +338,14 @@ export const SidebarFooter = (props: React.ComponentProps<typeof ark.div>) => {
   );
 };
 
-/** Plain overflow, not a scroll viewport: five entries never scroll. */
+/** Let the whole sidebar scroll together on a short screen or at large text. */
 export const SidebarContent = (props: React.ComponentProps<typeof ark.div>) => {
   const { className, ...rest } = props;
 
   return (
     <ark.div
       className={cn(
-        "min-h-0",
-        "flex flex-1 flex-col gap-0",
-        "overflow-auto",
-        "group-data-[collapsible=icon]:overflow-hidden",
+        "flex flex-1 flex-col gap-6",
         className
       )}
       data-sidebar="content"
@@ -355,7 +360,7 @@ export const SidebarGroup = (props: React.ComponentProps<typeof ark.div>) => {
 
   return (
     <ark.div
-      className={cn("relative flex w-full min-w-0 flex-col p-2", className)}
+      className={cn("relative flex w-full min-w-0 flex-col px-[14px] group-data-[collapsible=icon]:px-[10px]", className)}
       data-sidebar="group"
       data-slot="sidebar-group"
       {...rest}
@@ -412,7 +417,7 @@ export const SidebarMenu = (props: React.ComponentProps<typeof ark.ul>) => {
 
   return (
     <ark.ul
-      className={cn("w-full min-w-0", "flex flex-col gap-0", className)}
+      className={cn("w-full min-w-0", "flex flex-col gap-1", className)}
       data-sidebar="menu"
       data-slot="sidebar-menu"
       {...rest}
@@ -452,17 +457,13 @@ export const SidebarMenuButton = ({
       className={cn(
         "peer/menu-button group/menu-button",
         "w-full",
-        "justify-start gap-2",
-        // A fixed 32px row with 8px padding: Button's heights are minimums
-        // now (a label may wrap), and 8px padding round a 20px line is 36.
-        "h-8 p-2",
-        "overflow-hidden",
+        "min-h-12 justify-start gap-3.5 rounded-full px-4 py-3 text-[0.9375rem] font-normal",
+        "[&_svg]:stroke-[1.75]",
+        "group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0",
         "transition-[color,background-color]",
-        "group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2!",
-        "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-        "active:bg-sidebar-accent active:text-sidebar-accent-foreground",
-        "data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground",
-        "[&>span:last-child]:truncate",
+        isActive
+          ? "bg-sidebar-primary font-medium text-sidebar-primary-foreground hover:bg-sidebar-primary hover:text-sidebar-primary-foreground"
+          : "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
         "motion-reduce:transition-none!",
         className
       )}

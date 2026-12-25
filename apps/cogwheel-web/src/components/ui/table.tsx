@@ -31,11 +31,11 @@ export const Table = (props: TableProps) => {
   const { variant = "plain", isHoverable = true, className, wrapperClassName, ...rest } = props;
 
   return (
-    <div className={cn("relative w-full overflow-auto", wrapperClassName)} data-slot="table-wrapper">
+    <div className={cn("relative w-full overflow-auto rounded-2xl", wrapperClassName)} data-slot="table-wrapper">
       <ark.table
         className={cn(
           "group/table",
-          "w-full",
+          "w-full border-separate border-spacing-x-0 border-spacing-y-1",
           "caption-bottom",
           "text-foreground text-sm",
           className
@@ -53,11 +53,7 @@ export const TableHeader = (props: React.ComponentProps<typeof ark.thead>) => {
   const { className, ...rest } = props;
 
   return (
-    <ark.thead
-      className={cn("[&_tr]:border-b", className)}
-      data-slot="table-header"
-      {...rest}
-    />
+    <ark.thead className={className} data-slot="table-header" {...rest} />
   );
 };
 
@@ -68,11 +64,7 @@ export const TableBody = (props: TableBodyProps) => {
   const { className, ...rest } = props;
 
   return (
-    <ark.tbody
-      className={cn("[&_tr:last-child]:border-0", className)}
-      data-slot="table-body"
-      {...rest}
-    />
+    <ark.tbody className={className} data-slot="table-body" {...rest} />
   );
 };
 
@@ -82,10 +74,9 @@ export const TableRow = (props: React.ComponentProps<typeof ark.tr>) => {
   return (
     <ark.tr
       className={cn(
-        "border-b",
-        "data-[state=selected]:bg-muted",
-        "group-data-[variant=striped]/table:even:bg-muted/30",
-        "group-data-[hoverable=true]/table:[&:has(td):hover]:bg-muted/48",
+        "data-[state=selected]:[&>td]:bg-accent",
+        "group-data-[variant=striped]/table:even:[&>td]:bg-muted",
+        "group-data-[hoverable=true]/table:hover:[&>td]:bg-accent",
         className
       )}
       data-slot="table-row"
@@ -100,7 +91,7 @@ export const TableHead = (props: React.ComponentProps<typeof ark.th>) => {
   return (
     <ark.th
       className={cn(
-        "h-10 px-2",
+        "h-9 px-3",
         "text-left align-middle",
         "font-medium text-muted-foreground",
         "rtl:text-right",
@@ -119,7 +110,8 @@ export const TableCell = (props: React.ComponentProps<typeof ark.td>) => {
   return (
     <ark.td
       className={cn(
-        "whitespace-nowrap p-2 align-middle",
+        "whitespace-nowrap bg-surface px-3 py-2 align-middle",
+        "first:rounded-s-xl last:rounded-e-xl",
         "has-[[role=checkbox]]:ps-2 has-[[role=checkbox]]:pe-0",
         className
       )}

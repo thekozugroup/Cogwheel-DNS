@@ -18,12 +18,9 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    // No box of its own. It always sits inside a section card, and the card is
-    // the container: a dashed border inside the card's border was a second
-    // frame around nothing.
-    <div className={cn("flex flex-col items-center justify-center gap-3 px-gutter py-10 text-center", className)}>
+    <div className={cn("flex min-w-0 flex-col items-center justify-center gap-3 px-gutter py-10 text-center wrap-anywhere", className)}>
       <Icon aria-hidden className="size-5 text-muted-foreground" />
-      <div className="space-y-1">
+      <div className="max-w-full space-y-1">
         <p className="font-medium text-foreground text-sm">{title}</p>
         <p className="mx-auto max-w-md text-muted-foreground text-sm">{description}</p>
       </div>
@@ -46,8 +43,7 @@ export function ErrorState({
   return (
     <div
       className={cn(
-        // Tint + 700-weight text: the accent is the surface, never the copy.
-        "flex flex-col gap-3 rounded-xl border border-destructive/24",
+        "flex flex-col gap-3 rounded-2xl",
         "bg-destructive/8 px-[16px] py-[12px]",
         className,
       )}
@@ -90,10 +86,10 @@ export function LoadingSkeleton({
       <div aria-busy="true" aria-label="Loading" className={cn("@container", className)}>
         <div className="grid grid-cols-1 gap-gutter @2xs:grid-cols-2 @3xl:grid-cols-4">
           {keys.map((key) => (
-            <div className="rounded-xl border border-border p-gutter" key={key}>
-              <Skeleton className="h-3 w-24" />
-              <Skeleton className="mt-3 h-7 w-20" />
-              <Skeleton className="mt-3 h-3 w-32" />
+            <div className="rounded-3xl bg-card p-gutter" key={key}>
+              <Skeleton className="h-3 w-24 max-w-full" />
+              <Skeleton className="mt-3 h-7 w-20 max-w-full" />
+              <Skeleton className="mt-3 h-3 w-32 max-w-full" />
             </div>
           ))}
         </div>
@@ -135,29 +131,27 @@ export function NoticeBanner({
   actions?: React.ReactNode;
   className?: string;
 }) {
-  // Tone is carried by the surface tint and the border, not by a coloured rule
-  // down one edge. The strip read as decoration rather than information.
   const toneClass =
     tone === "bad"
-      ? "border-destructive/24 bg-destructive/8 text-destructive-foreground"
+      ? "bg-destructive/10 text-destructive-foreground"
       : tone === "warn"
-        ? "border-warning/32 bg-warning/10 text-warning-foreground"
-        : "border-border bg-muted text-foreground";
+        ? "bg-warning/10 text-warning-foreground"
+        : "bg-muted text-foreground";
 
   return (
     <div
       className={cn(
-        "flex flex-col gap-2 rounded-xl border px-[16px] py-[12px] sm:flex-row sm:items-center sm:justify-between",
+        "flex flex-col gap-2 rounded-xl px-[16px] py-[12px] sm:flex-row sm:items-center sm:justify-between",
         toneClass,
         className,
       )}
       role="status"
     >
-      <div className="min-w-0">
+      <div className="min-w-0 [overflow-wrap:anywhere]">
         <p className="font-medium text-sm">{title}</p>
         {detail ? <p className="text-foreground/80 text-sm">{detail}</p> : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2 sm:shrink-0">{actions}</div> : null}
+      {actions ? <div className="flex flex-wrap items-center gap-2 sm:flex-wrap">{actions}</div> : null}
     </div>
   );
 }

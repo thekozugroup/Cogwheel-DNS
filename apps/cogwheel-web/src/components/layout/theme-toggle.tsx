@@ -1,6 +1,6 @@
 import { MonitorIcon, MoonIcon, SunIcon } from "lucide-react";
 import { SegmentGroup, SegmentGroupItem, SegmentGroupItemText } from "@/components/ui/segment-group";
-import { useTheme, type ThemePreference } from "@/hooks/use-theme";
+import type { useTheme, ThemePreference } from "@/hooks/use-theme";
 
 const OPTIONS: { value: ThemePreference; label: string; icon: React.ElementType }[] = [
   { value: "light", label: "Light", icon: SunIcon },
@@ -8,13 +8,11 @@ const OPTIONS: { value: ThemePreference; label: string; icon: React.ElementType 
   { value: "system", label: "System", icon: MonitorIcon },
 ];
 
-export function ThemeToggle({ compact = false }: { compact?: boolean }) {
-  const { preference, setPreference } = useTheme();
-
+export function ThemeToggle({ preference, setPreference }: ReturnType<typeof useTheme>) {
   return (
     <SegmentGroup
       aria-label="Colour theme"
-      className="rounded-lg border p-0.5"
+      className="@container/theme"
       onValueChange={(details) => {
         if (details.value) setPreference(details.value as ThemePreference);
       }}
@@ -22,13 +20,14 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
     >
       {OPTIONS.map((option) => (
         <SegmentGroupItem
-          className="flex-1 px-2 py-1"
+          className="min-w-0 flex-1 px-[4px] py-1"
           key={option.value}
+          title={option.label}
           value={option.value}
         >
-          <SegmentGroupItemText className="flex items-center gap-2 text-xs">
+          <SegmentGroupItemText className="flex items-center gap-1.5 text-xs">
             <option.icon aria-hidden className="size-3.5" />
-            {compact ? <span className="sr-only">{option.label}</span> : option.label}
+            <span className="@max-[12rem]/theme:sr-only">{option.label}</span>
           </SegmentGroupItemText>
         </SegmentGroupItem>
       ))}

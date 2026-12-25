@@ -4,22 +4,9 @@ import { Status } from "@/components/ui/status";
 
 export type Tone = "good" | "warn" | "bad" | "idle";
 
-/**
- * Colour never carries meaning on its own here: every tone pairs a 400-weight
- * dot with a word, and the accessible name states the status in text.
- */
 const WORD: Record<Tone, string> = { good: "OK", warn: "Warning", bad: "Problem", idle: "Idle" };
 
-/**
- * The compact status used inside table rows: a bordered pill whose text sits in
- * `--foreground`, never in the 400 accent (which fails contrast on white).
- *
- * A pill holds one or two words. It is floored rather than fixed at 24px and
- * capped in width so that a caller who hands it something longer gets a pill
- * that grows, not a sentence printed across the row above it — which is what a
- * failed list's error used to do at 375px, where `.stacked-value` forces
- * `overflow: visible`. Anything longer than a label belongs in prose, not here.
- */
+/** A short, wrapping status label. Put longer details in the row itself. */
 export function StatusPill({
   tone,
   label,
@@ -42,8 +29,13 @@ export function StatusPill({
   return (
     <span
       className={cn(
-        "inline-flex min-h-6 max-w-56 items-center gap-2 rounded-full border border-border px-2 py-0.5",
-        "font-medium text-foreground text-xs",
+        "inline-flex min-h-6 max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
+        {
+          good: "bg-success/10 text-success-foreground",
+          warn: "bg-warning/14 text-warning-foreground",
+          bad: "bg-destructive/10 text-destructive-foreground",
+          idle: "bg-muted text-foreground",
+        }[tone],
         className,
       )}
     >

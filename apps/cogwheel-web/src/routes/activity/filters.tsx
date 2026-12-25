@@ -1,23 +1,20 @@
 import React from "react";
-import { ListFilterIcon } from "lucide-react";
+import { ListFilterIcon, SearchIcon } from "lucide-react";
 import type { Device } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { SegmentGroup, SegmentGroupItem, SegmentGroupItemText } from "@/components/ui/segment-group";
 import { SelectField } from "@/components/app/select-field";
-import { TextField } from "@/components/app/text-field";
-import { GroupLabel } from "@/components/app/form-field";
+import { FormField, GroupLabel } from "@/components/app/form-field";
 import { VERDICTS, type Verdict } from "./model";
 
 /**
  * The domain field, the device and the verdict.
  *
- * Top-aligned, so the three labels share a baseline. Bottom-aligned, the
- * segment group — 2px taller than a field — lifted its label above the other
- * two. Below sm the device and verdict fold behind "Filters", which counts the
- * active ones: the three were the whole first screen of a phone, and three and
- * a half rows were what was left of it. The domain field never folds; it is
- * the one people use, and `/` has to find it.
+ * Keep domain search in reach on every screen. The device and verdict fit on
+ * the same row when the card is wide enough, or fold behind Filters on a
+ * tighter layout.
  */
 export function QueryFilters({
   devices,
@@ -54,56 +51,65 @@ export function QueryFilters({
   );
 
   return (
-    <div className="mb-4 flex flex-wrap items-start gap-x-3 gap-y-4 sm:gap-x-gutter">
-      <TextField
-        className="min-w-0 max-w-md flex-1 basis-40 sm:basis-64"
-        label="Domain contains"
-        onChange={onSearch}
-        placeholder="example.com"
-        searchTarget
-        value={search}
-      />
-      <Button
-        aria-controls={panelId}
-        aria-expanded={open}
-        className="shrink-0 self-end sm:hidden"
-        onClick={() => setOpen((current) => !current)}
-        variant="outline"
-      >
-        <ListFilterIcon aria-hidden />
-        Filters
-        {folded > 0 ? (
-          <span className="tabular text-muted-foreground">
-            {folded}
-            <span className="sr-only"> active</span>
-          </span>
-        ) : null}
-      </Button>
-      <div className={cn("contents", !open && "max-sm:hidden")} id={panelId}>
-        <SelectField
-          className="min-w-0 max-w-xs flex-1 basis-56"
-          label="Device"
-          onChange={onDevice}
-          options={deviceOptions}
-          value={device}
-        />
-        <div className="flex flex-col gap-2">
-          <GroupLabel id={verdictLabelId}>Verdict</GroupLabel>
-          <SegmentGroup
-            aria-labelledby={verdictLabelId}
-            className="w-fit rounded-lg border p-0.5 pointer-fine:h-8"
-            onValueChange={(details) => {
-              const next = VERDICTS.find((option) => option === details.value);
-              if (next) onVerdict(next);
-            }}
-            value={verdict}
-          >
-            {VERDICTS.map((option) => (
-              <SegmentGroupItem className="px-3" key={option} value={option}>
-                <SegmentGroupItemText className="text-sm capitalize">{option}</SegmentGroupItemText>
-              </SegmentGroupItem>
-            ))}
-          </SegmentGroup>
+    <div className="@container/filters mb-4">
+      <div className="grid grid-cols-1 items-start gap-3 @min-[19rem]/filters:grid-cols-[minmax(0,1fr)_auto] @min-[42rem]/filters:grid-cols-[minmax(0,1.6fr)_minmax(10rem,1fr)_auto]">
+        <FormField className="min-w-0" label="Domain contains">
+          <div className="relative">
+            <SearchIcon aria-hidden className="pointer-events-none absolute inset-y-0 start-3 my-auto hidden size-4 text-muted-foreground @min-[12rem]/filters:block" />
+            <Input
+              autoComplete="off"
+              className="px-[12px] @min-[12rem]/filters:ps-9"
+              data-screen-search="true"
+              onChange={(event) => onSearch(event.target.value)}
+              placeholder="example.com"
+              spellCheck={false}
+              type="search"
+              value={search}
+            />
+          </div>
+        </FormField>
+        <Button
+          aria-controls={panelId}
+          aria-expanded={open}
+          className="self-end justify-self-start @min-[42rem]/filters:hidden"
+          onClick={() => setOpen((current) => !current)}
+          variant="outline"
+        >
+          <ListFilterIcon aria-hidden />
+          Filters
+          {folded > 0 ? (
+            <span className="tabular text-muted-foreground">
+              {folded}
+              <span className="sr-only"> active</span>
+            </span>
+          ) : null}
+        </Button>
+        <div className={cn("contents", !open && "@max-[42rem]/filters:hidden")} id={panelId}>
+          <SelectField
+            className="col-span-full min-w-0 @min-[42rem]/filters:col-span-1"
+            label="Device"
+            onChange={onDevice}
+            options={deviceOptions}
+            value={device}
+          />
+          <div className="col-span-full flex min-w-0 flex-col gap-2 @min-[42rem]/filters:col-span-1">
+            <GroupLabel id={verdictLabelId}>Verdict</GroupLabel>
+            <SegmentGroup
+              aria-labelledby={verdictLabelId}
+              className="grid w-full grid-cols-1 @max-[15rem]/filters:data-[variant=default]:rounded-2xl @min-[15rem]/filters:grid-cols-3 @min-[42rem]/filters:flex @min-[42rem]/filters:w-fit"
+              onValueChange={(details) => {
+                const next = VERDICTS.find((option) => option === details.value);
+                if (next) onVerdict(next);
+              }}
+              value={verdict}
+            >
+              {VERDICTS.map((option) => (
+                <SegmentGroupItem className="min-w-0 flex-1 px-2 py-1 @min-[42rem]/filters:px-3" key={option} value={option}>
+                  <SegmentGroupItemText className="text-sm capitalize">{option}</SegmentGroupItemText>
+                </SegmentGroupItem>
+              ))}
+            </SegmentGroup>
+          </div>
         </div>
       </div>
     </div>

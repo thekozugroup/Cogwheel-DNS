@@ -10,12 +10,14 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
 import { Kbd } from "@/components/ui/kbd";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Mark } from "@/components/layout/mark";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { useTheme } from "@/hooks/use-theme";
 import {
   ProtectionDot,
   ProtectionPanel,
@@ -38,13 +40,13 @@ function NavRow({ item, onNavigate }: { item: NavItem; onNavigate: () => void })
         <NavLink onClick={onNavigate} to={item.to}>
           {/* The active row is marked by its surface and text colour, plus the
               aria-current NavLink sets. No accent rule down the edge. */}
-          <item.icon aria-hidden />
-          <span className="flex-1 truncate">{item.label}</span>
+          <item.icon aria-hidden className="size-[18px]" />
+          <span className="min-w-0 flex-1 text-start [overflow-wrap:anywhere] group-data-[collapsible=icon]:sr-only">{item.label}</span>
           {/* aria-hidden: the link's name is "Activity", not "Activity ⌘2".
               Printed only where it is bound (a Mac) and only for a pointer
               that has a keyboard beside it — not on a touch screen. */}
           {hint ? (
-            <Kbd aria-hidden className="pointer-coarse:hidden group-data-[collapsible=icon]:hidden">
+            <Kbd aria-hidden className="bg-transparent text-current opacity-80 pointer-coarse:hidden group-data-[collapsible=icon]:hidden">
               {hint}
             </Kbd>
           ) : null}
@@ -69,17 +71,17 @@ function Brand({ onNavigate }: { onNavigate: () => void }) {
     // the link stops short of it instead of running underneath.
     <NavLink
       className={cn(
-        "flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-sidebar-accent group-data-[collapsible=icon]:px-0.5",
-        isMobile && "me-12",
+        "flex min-h-[44px] min-w-0 items-center gap-[10px] rounded-lg text-foreground hover:text-sidebar-foreground group-data-[collapsible=icon]:w-full group-data-[collapsible=icon]:justify-center",
+        isMobile && "me-[52px]",
       )}
       onClick={onNavigate}
       to="/"
     >
-      <span className="relative flex size-7 shrink-0 items-center justify-center rounded-md border border-sidebar-border bg-sidebar-primary text-sidebar-primary-foreground">
-        <Mark className="size-4" />
+      <span className="relative flex size-[32px] shrink-0 items-center justify-center">
+        <Mark className="size-[32px]" />
         {rail ? <ProtectionDot className="absolute -end-1 -top-1" /> : null}
       </span>
-      <span className="display-tight truncate font-semibold text-base text-foreground group-data-[collapsible=icon]:hidden">
+      <span className="display-tight min-w-0 text-[min(1.25rem,26px)] font-semibold group-data-[collapsible=icon]:hidden">
         Cogwheel
       </span>
       {rail ? <span className="sr-only">Cogwheel, {state.label}</span> : null}
@@ -97,6 +99,8 @@ function Brand({ onNavigate }: { onNavigate: () => void }) {
 export function AppSidebar() {
   const { isMobile, setOpenMobile, state } = useSidebar();
   const rail = state === "collapsed" && !isMobile;
+  // Follow changes to the system appearance even with the phone drawer closed.
+  const theme = useTheme();
 
   const closeOnMobile = () => {
     if (isMobile) setOpenMobile(false);
@@ -104,15 +108,16 @@ export function AppSidebar() {
 
   return (
     <Sidebar>
-      <SidebarHeader>
+      <SidebarHeader className="flex-row items-center justify-between gap-1 px-[20px] pt-[20px] pb-[28px] group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:px-1">
         <Brand onNavigate={closeOnMobile} />
+        {!isMobile && <SidebarTrigger className="text-sidebar-foreground" />}
       </SidebarHeader>
 
-      <SidebarContent>
+      <SidebarContent className="gap-0">
         {/* No "Navigation" label: five links under a product name are
             navigation, and the heading said so to nobody. The <nav> says it
             to the people it is for. */}
-        <SidebarGroup>
+        <SidebarGroup className="pb-8">
           <nav aria-label="Main">
             <SidebarMenu>
               {PRIMARY_NAV.map((item) => (
@@ -122,18 +127,13 @@ export function AppSidebar() {
           </nav>
         </SidebarGroup>
 
-        {/* Directly under the five rows rather than pinned to the bottom: on a
-            900px window the bottom is 600px from where the eye is, and whether
-            the household is protected is the one thing in here worth a glance.
-            The state and the control that changes it are one block now. */}
-        <SidebarGroup aria-label="Protection" role="group">
+        <SidebarGroup aria-label="Protection" className="mt-auto pb-[16px] group-data-[collapsible=icon]:items-center" role="group">
           {rail ? <ProtectionRailButton /> : <ProtectionPanel />}
         </SidebarGroup>
+        <SidebarFooter className="px-[14px] pt-0 pb-[16px] group-data-[collapsible=icon]:hidden">
+          <ThemeToggle {...theme} />
+        </SidebarFooter>
       </SidebarContent>
-
-      <SidebarFooter className="border-sidebar-border border-t group-data-[collapsible=icon]:hidden">
-        <ThemeToggle />
-      </SidebarFooter>
     </Sidebar>
   );
 }

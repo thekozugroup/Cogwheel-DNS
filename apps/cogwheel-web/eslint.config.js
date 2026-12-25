@@ -32,16 +32,11 @@ export default tseslint.config(
     },
   },
   {
-    // src/components/ui and src/hooks/use-is-mobile are vendored verbatim from
-    // the Shark UI registry (https://shark.vini.one/r/<name>.json). They are not
-    // hand-maintained here, so the house stylistic rules are relaxed for them —
-    // but correctness rules (no-explicit-any, no-undef, exhaustive-deps) still
-    // apply, so a genuine defect in the vendored source would still fail lint.
+    // Adapted from the Shark UI registry (https://shark.vini.one).
+    // Components and variant helpers share files in this layer.
     files: ["src/components/ui/**/*.{ts,tsx}", "src/hooks/use-is-mobile.tsx"],
     rules: {
       "@typescript-eslint/no-empty-object-type": "off",
-      "@typescript-eslint/no-unused-vars": "off",
-      "react-hooks/rules-of-hooks": "off",
       "react-refresh/only-export-components": "off",
     },
   },

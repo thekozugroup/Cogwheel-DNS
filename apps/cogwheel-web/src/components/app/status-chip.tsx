@@ -10,17 +10,7 @@ const TONE: Record<Tone, { variant: "success" | "warning" | "destructive" | "def
   idle: { variant: "default", word: "Idle" },
 };
 
-/**
- * A state that has to be seen from anywhere: a 400 dot, the words in
- * --foreground, a hairline pill, and optionally the one action that ends the
- * state sitting beside it. The top bar's "Paused · 12:31 left · Resume" is
- * the reason it exists.
- *
- * StatusPill's larger sibling. A pill is a table cell's label, 24px, one or
- * two words; a chip is chrome, 32px, and its label can carry live values (a
- * countdown), so it takes nodes. Same rule as the pill: never a dot alone —
- * the accessible name leads with the tone in words.
- */
+/** Site-wide status with a text label and an optional action, such as Resume. */
 export function StatusChip({
   tone,
   children,
@@ -37,19 +27,17 @@ export function StatusChip({
   const { variant, word } = TONE[tone];
 
   return (
-    <span className={cn("inline-flex min-w-0 items-center gap-2", className)}>
+    <span className={cn("inline-flex min-w-0 flex-wrap items-center justify-end gap-2", className)}>
       <span
         className={cn(
-          // As tall as the Resume beside it: 32px, or 44px on a touch screen,
-          // where the button grows to its target size and the chip did not.
-          "inline-flex h-8 min-w-0 items-center gap-2 rounded-full border border-border bg-card px-3 pointer-coarse:h-11",
-          "whitespace-nowrap font-medium text-foreground text-sm",
+          "inline-flex min-h-9 min-w-0 items-center gap-2 rounded-full bg-surface px-3 pointer-coarse:min-h-11",
+          "font-medium text-foreground text-sm",
         )}
       >
         <Status size="sm" variant={variant} />
         {/* One inline run, so the gap between dot and words does not also
             open up between "Paused ·", the countdown and "left". */}
-        <span className="min-w-0 truncate">
+        <span className="min-w-0 [overflow-wrap:anywhere]">
           <span className="sr-only">{word}: </span>
           {children}
         </span>

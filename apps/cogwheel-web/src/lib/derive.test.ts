@@ -12,10 +12,30 @@ import {
   aiStateWord,
   checkSentence,
   clearLogConsequences,
+  dnsTarget,
   filteredSentence,
+  preferredDnsTarget,
   protectionState,
   whySentence,
 } from "@/lib/derive";
+
+describe("advertised DNS targets", () => {
+  test("local addresses never take precedence over a shareable IP", () => {
+    for (const local of ["localhost", "127.0.0.1", "127.0.1.2", "::1", "0:0:0:0:0:0:0:1", "::ffff:127.0.0.1"]) {
+      assert.equal(dnsTarget(local).local, true);
+      assert.equal(preferredDnsTarget([local, "cogwheel.lan", "192.0.2.5"])?.target, "192.0.2.5");
+    }
+  });
+
+  test("respects configured IP order and keeps hostname-only and empty cases usable", () => {
+    assert.equal(preferredDnsTarget(["2001:db8::3", "192.0.2.5"])?.target, "2001:db8::3");
+    assert.equal(dnsTarget("::ffff:7f:1").local, false);
+    assert.deepEqual(dnsTarget("cogwheel.lan"), { target: "cogwheel.lan", local: false, kind: "Hostname" });
+    assert.equal(preferredDnsTarget(["127.0.0.1", "cogwheel.lan"])?.target, "cogwheel.lan");
+    assert.equal(preferredDnsTarget(["::1"])?.local, true);
+    assert.equal(preferredDnsTarget([]), undefined);
+  });
+});
 
 const judged: AiExplanation = {
   verdict: "allow",
@@ -122,6 +142,32 @@ describe("the daily limits", () => {
     assert.equal(aiPausedBy(AI_REQUESTS_PER_DAY - 2), "requests");
     assert.equal(aiPausedBy(AI_REQUESTS_PER_DAY - 3), "spend");
     assert.equal(aiPausedBy(40), "spend");
+  });
+});
+
+describe("protection during partial outages", () => {
+  const day = { enabled: 1, total: 1, downloaded: true, queries: 10 };
+  const live = { offline: false, pausedUntil: null, day };
+  const pausedUntil = Date.now() / 1000 + 300;
+
+  test("a missing overview never turns its placeholders into a verdict", () => {
+    const missing = { ...live, overviewIssue: "missing" as const, day: undefined };
+    assert.equal(protectionState(missing).label, "Status unavailable");
+    assert.equal(protectionState({ ...missing, offline: true }).label, "Unreachable");
+  });
+
+  test("a stale overview cannot verify either a pause or active protection", () => {
+    const stale = { ...live, overviewIssue: "stale" as const };
+    assert.equal(protectionState(stale).label, "Status out of date");
+    assert.equal(protectionState({ ...stale, pausedUntil }).paused, false);
+  });
+
+  test("missing device or list details qualify coverage without hiding a confirmed pause", () => {
+    const partial = { ...live, detailsKnown: false };
+    assert.equal(protectionState(partial).label, "Filtering active");
+    assert.match(protectionState(partial).detail, /cannot confirm which devices/);
+    assert.equal(protectionState({ ...partial, pausedUntil }).paused, true);
+    assert.equal(protectionState(live).label, "Protected");
   });
 });
 

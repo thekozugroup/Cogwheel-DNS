@@ -9,9 +9,8 @@ import { cn } from "@/lib/utils";
  * checkbox, so that is where the switch semantics and the name have to be.
  *
  * `role="switch"` on the input: an on/off setting announced as "checkbox,
- * checked" invites the reading that ticking it selects something. And the
- * `aria-label` the call sites pass is forwarded to the input rather than left
- * on the root <label>, which has no text of its own to name the input with.
+ * checked" invites the reading that ticking it selects something. Ark names
+ * the input via its label ID. Supply that label if no external one exists.
  */
 export const Switch = (props: React.ComponentProps<typeof ArkSwitch.Root>) => {
   const {
@@ -107,9 +106,9 @@ export const Switch = (props: React.ComponentProps<typeof ArkSwitch.Root>) => {
         />
       </ArkSwitch.Control>
 
+      {ariaLabel && !ariaLabelledBy ? <ArkSwitch.Label className="sr-only">{ariaLabel}</ArkSwitch.Label> : null}
       <ArkSwitch.HiddenInput
         aria-describedby={ariaDescribedBy}
-        aria-label={ariaLabel}
         aria-labelledby={ariaLabelledBy}
         ref={inputRef}
         role="switch"

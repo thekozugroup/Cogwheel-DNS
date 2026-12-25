@@ -45,6 +45,7 @@ export function DomainCard({
   const listRef = React.useRef<HTMLUListElement>(null);
   const roving = useRovingMenus(listRef);
   const hintId = React.useId();
+  const peak = Math.max(1, ...rows.map((row) => row.count));
 
   React.useEffect(() => () => inflight.current?.abort(), []);
 
@@ -75,7 +76,7 @@ export function DomainCard({
       ) : (
         <ul
           aria-describedby={hintId}
-          className="divide-y divide-border"
+          className="space-y-1.5"
           onBlur={(event) => {
             if (!event.currentTarget.contains(event.relatedTarget as Node | null)) roving.leave();
           }}
@@ -84,16 +85,21 @@ export function DomainCard({
           ref={listRef}
         >
           {rows.map((row) => (
-            <li className="py-2" key={row.domain}>
+            <li className="rounded-2xl bg-surface px-3 py-1.5 transition-colors focus-within:bg-accent hover:bg-accent" key={row.domain}>
               {/* The name wraps rather than truncating ("googlesyndicat…" at
                   320px), and where even nine characters will not fit beside the
                   count — 200% text on a phone — it takes the whole line and the
                   count and menu drop under it, right-aligned. */}
               <div className="flex flex-wrap items-center gap-x-3">
-                <span className="min-w-0 flex-1 basis-[9ch] font-mono text-sm [overflow-wrap:anywhere]">
+                <span className="min-w-0 flex-1 basis-[9ch] text-sm font-medium [overflow-wrap:anywhere]">
                   <DomainName name={row.domain} />
                 </span>
-                <span className="tabular ms-auto shrink-0 text-sm">{formatCount(row.count)}</span>
+                {/* Compare counts within this ranking. No third-party favicons
+                    or lookups that would disclose a household's domains. */}
+                <span aria-hidden className="hidden h-1.5 w-[18%] overflow-hidden rounded-full bg-muted @md/card:flex">
+                  <span className="h-full rounded-full bg-(--answered)" style={{ width: `${100 * row.count / peak}%` }} />
+                </span>
+                <span className="tabular ms-auto min-w-[5ch] text-end text-sm [overflow-wrap:anywhere]">{formatCount(row.count)}</span>
                 <span className="inline-flex" data-row-actions>
                   <RowMenu
                     actions={[

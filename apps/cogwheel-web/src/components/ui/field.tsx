@@ -10,7 +10,6 @@ const fieldVariants = tv({
     "group/field",
     "w-full",
     "flex gap-2",
-    // The 700/300 partner in both themes — red-400 as text fails AA on white.
     "data-invalid:text-destructive-foreground",
   ],
   variants: {

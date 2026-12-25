@@ -4,7 +4,7 @@ import { RotateCwIcon, WifiOffIcon } from "lucide-react";
 import { useCogwheelActions, useCogwheelStatus, useLastUpdatedAt, useSnapshot } from "@/data/context";
 import { emptyOverview } from "@/lib/constants";
 import { PRIMARY_NAV, isScreenShortcut } from "@/lib/nav";
-import { formatRelative } from "@/lib/format";
+import { formatClock } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
@@ -70,28 +70,40 @@ function StaleBanner() {
   const { stale, phase } = useCogwheelStatus();
   // The body is the only reader of the poll clock, and it is mounted only while
   // the data is stale: a healthy poll then renders no component at all.
-  return <div role="status">{stale && phase === "ready" ? <StaleBannerBody /> : null}</div>;
+  return (
+    <div role="status">
+      {stale && phase === "ready" ? (
+        <div className="px-[16px] pb-2 sm:px-[24px] md:pt-4 md:pb-0 xl:px-[36px]">
+          <StaleBannerBody />
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 function StaleBannerBody() {
-  const { error } = useCogwheelStatus();
+  const { error, connected, failures } = useCogwheelStatus();
   const { reload } = useCogwheelActions();
   const lastUpdatedAt = useLastUpdatedAt();
   // Nothing has ever loaded, from the network or the cache: there is no
   // last-known data to be showing, and saying so was the first thing a person
   // read on an appliance that had never answered.
   const never = useSnapshot("overview") === emptyOverview;
+  const summary = !connected && never
+    ? "Cogwheel is not answering."
+    : lastUpdatedAt || (!never && failures.overview)
+      ? "Showing last-known data."
+      : "Some data is unavailable.";
+  const affected = Object.keys(failures);
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-warning/40 border-t bg-warning/10 px-[16px] py-2 sm:px-gutter">
+    <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-warning/15 px-4 py-3">
       <WifiOffIcon aria-hidden className="size-4 shrink-0 text-warning-foreground" />
-      {/* All of it in --foreground. The error used to be --muted-foreground,
-          4.49:1 on the yellow tint — the one sentence that says what went
-          wrong, a hair under the floor. Weight separates the two parts. */}
-      <p className="min-w-0 flex-1 text-foreground text-sm">
-        <span className="font-medium">{never ? "Cogwheel is not answering." : "Showing last-known data."}</span>{" "}
-        {!never && lastUpdatedAt ? `Last successful update ${formatRelative(Math.floor(lastUpdatedAt / 1000))}.` : null}{" "}
-        {error ? <span>{error}</span> : null}
+      <p className="min-w-0 flex-1 basis-36 text-foreground text-sm [overflow-wrap:anywhere]">
+        <span className="font-medium">{summary}</span>{" "}
+        {affected.length > 0 && connected ? `Could not refresh ${affected.join(", ")}. ` : null}
+        {lastUpdatedAt ? `Last successful update ${formatClock(Math.floor(lastUpdatedAt / 1000))}. ` : null}
+        {error}
       </p>
       <Button onClick={() => void reload()} size="sm" variant="outline">
         <RotateCwIcon aria-hidden />
@@ -101,35 +113,31 @@ function StaleBannerBody() {
   );
 }
 
-/**
- * The top bar. On a phone it is the only chrome the product has; with the
- * sidebar collapsed to the rail it is the only place with room for words. So
- * this is where a paused or unreachable appliance says so when the sidebar
- * cannot — see ProtectionChip.
- */
+/** On desktop, the sidebar carries the navigation. Keep the top of the
+ * workspace free unless the compact layout needs a warning or a retry. */
 function TopBar() {
-  const { isMobile } = useSidebar();
+  const { isMobile, state: sidebar } = useSidebar();
   const { state } = useProtectionSummary();
-  // At 375px the trigger, the mark, the wordmark and "Paused · 12:31 left ·
-  // Resume" do not fit on one line. The chip is the one that has to.
-  const chipShown = isMobile && state.tone !== "good";
+  const warning = state.tone === "warn" || state.tone === "bad";
 
   return (
-    <header className="sticky top-0 z-20 shrink-0 border-border border-b bg-background/95 backdrop-blur">
-      <div className="flex h-12 items-center gap-2 px-[16px] sm:px-gutter">
-        <SidebarTrigger />
-        {/* The wordmark was 12px muted grey here, which read as a breadcrumb
-            rather than as the thing you are looking at. */}
-        <span className="flex min-w-0 items-center gap-2 md:hidden">
-          <Mark className="size-4 shrink-0 text-foreground" />
-          <span className={cn("display-tight font-semibold text-foreground text-sm", chipShown && "max-sm:sr-only")}>
-            Cogwheel
+    <header className="@container/top z-20 max-h-[50dvh] shrink-0 overflow-y-auto">
+      {isMobile ? (
+        <div className="flex min-h-[64px] items-center gap-[12px] px-[16px] pt-[max(8px,env(safe-area-inset-top))] pb-[8px] sm:px-[24px]">
+          <SidebarTrigger className="frost size-[44px] bg-card" size="icon-xl" />
+          <span className={cn("flex min-w-0 items-center gap-[8px]", warning && "@max-[36rem]/top:hidden")}>
+            <Mark className="size-[24px] shrink-0" />
+            <span className="display-tight text-[min(1.125rem,25px)] font-semibold">Cogwheel</span>
           </span>
-        </span>
-        <span className="ms-auto flex min-w-0 items-center">
+          <span className="ms-auto flex min-w-0 items-center">
+            <ProtectionChip />
+          </span>
+        </div>
+      ) : sidebar === "collapsed" && warning ? (
+        <div className="flex justify-end px-[24px] pt-[16px] xl:px-[36px]">
           <ProtectionChip />
-        </span>
-      </div>
+        </div>
+      ) : null}
       <StaleBanner />
     </header>
   );
@@ -143,6 +151,8 @@ export function AppLayout() {
   // <main>, not the document, so the browser will not do it for us.
   React.useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 });
+    const route = PRIMARY_NAV.find((item) => item.to === location.pathname);
+    document.title = route ? `${route.label} · Cogwheel DNS` : "Cogwheel DNS";
   }, [location.pathname]);
 
   return (
@@ -157,7 +167,7 @@ export function AppLayout() {
       <a
         className={cn(
           "sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50",
-          "focus:rounded-lg focus:border focus:border-border focus:bg-card focus:px-3 focus:py-2 focus:text-sm",
+          "focus:rounded-full focus:bg-popover focus:px-3 focus:py-2 focus:text-sm",
         )}
         href="#main"
         onClick={(event) => {
@@ -174,7 +184,7 @@ export function AppLayout() {
 
         {/* tabIndex -1: focusable by the skip link, not a Tab stop. No ring: it
             is the whole page, and the next Tab lands on its first control. */}
-        <main className="min-h-0 flex-1 overflow-y-auto focus-visible:outline-none" id="main" ref={mainRef} tabIndex={-1}>
+        <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-none" id="main" ref={mainRef} tabIndex={-1}>
           <Outlet />
         </main>
       </SidebarInset>

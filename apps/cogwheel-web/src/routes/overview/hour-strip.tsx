@@ -100,7 +100,7 @@ export function HourStrip({ buckets, queries, blocked }: { buckets: Bucket[]; qu
   const summary = `Busiest hour ${hourRange(buckets[busiest].hour)}, with ${pluralize(buckets[busiest].queries, "query", "queries")}. ${formatShare(blocked, queries)} of the day's ${formatCount(queries)} queries were blocked.`;
 
   return (
-    <figure aria-labelledby={captionId} className="@container m-0">
+    <figure aria-labelledby={captionId} className="@container m-0 mt-auto">
       <figcaption className="sr-only" id={captionId}>
         {summary}
       </figcaption>
@@ -108,8 +108,8 @@ export function HourStrip({ buckets, queries, blocked }: { buckets: Bucket[]; qu
       {/* The readout: the hour under the finger, key or pointer, or the day's
           busiest hour when nothing is. Visual only; the slider's value text and
           the caption say the same to assistive technology. */}
-      <div aria-hidden className="mb-3 flex min-h-5 flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-        <p className="tabular text-muted-foreground text-sm">
+      <div aria-hidden className="mb-4 flex min-h-5 flex-col flex-wrap items-baseline justify-between gap-x-3 gap-y-2 @min-[30rem]:flex-row">
+        <p className="tabular text-muted-foreground text-[0.8125rem] @max-[18rem]:min-h-[2lh]">
           {shown === null ? (
             <>
               Busiest <span className="font-medium text-foreground">{hourRange(buckets[busiest].hour)}</span> ·{" "}
@@ -122,13 +122,13 @@ export function HourStrip({ buckets, queries, blocked }: { buckets: Bucket[]; qu
             </>
           )}
         </p>
-        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground text-xs">
+        <p className="query-legend flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground text-xs">
           <span className="flex items-center gap-2">
-            <span className="size-2.5 rounded-sm bg-neutral-900 dark:bg-neutral-100" />
+            <span aria-hidden className="size-2.5 rounded-full bg-(--blocked)" />
             Blocked
           </span>
           <span className="flex items-center gap-2">
-            <span className="size-2.5 rounded-sm bg-neutral-300 dark:bg-neutral-600" />
+            <span aria-hidden className="size-2.5 rounded-full bg-(--answered)" />
             Answered
           </span>
         </p>
@@ -143,8 +143,8 @@ export function HourStrip({ buckets, queries, blocked }: { buckets: Bucket[]; qu
         // The gap is in pixels and shrinks with the strip: a rem gap at 200% text
         // was 8px, and twenty-three of them were wider than a phone's strip.
         className={cn(
-          "relative flex touch-pan-y select-none items-end gap-[clamp(1px,0.4%,4px)] rounded-sm",
-          tall ? "h-32" : "h-16",
+          "query-bars relative flex cursor-crosshair touch-pan-y select-none items-end gap-[clamp(2px,0.9%,8px)] rounded-md",
+          tall ? "h-[136px]" : "h-[84px]",
         )}
         onBlur={() => {
           setPinned(null);
@@ -179,8 +179,8 @@ export function HourStrip({ buckets, queries, blocked }: { buckets: Bucket[]; qu
             indistinguishable from a chart that failed to render. */}
         <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-border" />
         {buckets.map((bucket, index) => {
-          const total = Math.round((bucket.queries / peak) * 100);
-          const share = bucket.queries === 0 ? 0 : Math.round((bucket.blocked / bucket.queries) * 100);
+          const total = (bucket.queries / peak) * 100;
+          const share = bucket.queries === 0 ? 0 : (bucket.blocked / bucket.queries) * 100;
 
           return (
             <div aria-hidden className="relative flex h-full flex-1 flex-col justify-end" key={bucket.hour}>
@@ -191,17 +191,17 @@ export function HourStrip({ buckets, queries, blocked }: { buckets: Bucket[]; qu
                   dark portion reads as a share of that hour, not of the day. */}
               <div
                 className={cn(
-                  "relative flex w-full flex-col justify-end overflow-hidden rounded-sm bg-neutral-300 dark:bg-neutral-600",
+                  "relative flex w-full flex-col justify-end overflow-hidden rounded-t-full rounded-b-[3px] bg-(--answered)",
                   // While one hour is being read, the others step back.
                   "transition-opacity duration-150 motion-reduce:transition-none",
-                  shown !== null && index !== shown && "opacity-40",
+                  shown !== null && index !== shown && "opacity-55",
                 )}
                 // An hour with no traffic draws nothing but the baseline. A
                 // one-percent sliver reads as a little traffic, which is the
                 // one thing it is not.
                 style={{ height: `${bucket.queries === 0 ? 0 : Math.max(total, 2)}%` }}
               >
-                <div className="w-full bg-neutral-900 dark:bg-neutral-100" style={{ height: `${share}%` }} />
+                <div className="w-full bg-(--blocked)" data-series="blocked" style={{ height: `${share}%` }} />
               </div>
             </div>
           );
@@ -212,7 +212,7 @@ export function HourStrip({ buckets, queries, blocked }: { buckets: Bucket[]; qu
           label per bar was squeezed into a twenty-fourth of the width; below
           16rem of strip (a 320px phone, or large text) only two remain, and
           the in-between two keep their cells so the others stay in place. */}
-      <div aria-hidden className="mt-2 grid grid-cols-4">
+      <div aria-hidden className="mt-3 grid grid-cols-4">
         {[0, 6, 12, 18].map((index) =>
           buckets[index] ? (
             <span

@@ -12,6 +12,7 @@ import {
   ACTIVITY_VISIBLE_STEP,
 } from "@/lib/constants";
 import { useCogwheelActions, useSnapshot } from "@/data/context";
+import { saveQuickRule } from "@/data/quick-rule";
 import { useQueryStream } from "@/hooks/use-event-stream";
 import { ROW_TRIGGER, useRovingMenus } from "@/hooks/use-roving-menus";
 import { Button } from "@/components/ui/button";
@@ -122,7 +123,7 @@ export function ActivityScreen() {
   return (
     <PageShell>
       <PageHeader
-        description="Every query the resolver answered, most recently answered first."
+        description="See what devices looked up and how Cogwheel answered."
         title="Activity"
       />
       <QueryFeed
@@ -330,17 +331,20 @@ function QueryFeed({
 
   React.useEffect(() => {
     const region = regionRef.current;
+    const main = region?.closest("main");
+    if (!region || !main) return;
     let frame = 0;
     const measure = () => {
       frame = 0;
-      if (!region) return;
-      const scroll = scrolledIntoList(region);
+      const scroll = scrolledIntoList(region, main);
       if (scroll !== presence.current.scroll) {
         presence.current.scroll = scroll;
         settle();
       }
     };
-    const onScroll = () => {
+    const onScroll = (event: Event) => {
+      const target = event.target;
+      if (target !== main && !(target instanceof HTMLElement && target.dataset.slot === "table-wrapper")) return;
       if (!frame) frame = requestAnimationFrame(measure);
     };
     const onVisibility = () => {
@@ -352,11 +356,11 @@ function QueryFeed({
     presence.current.hidden = document.hidden;
     // Capture, so the table's own scroll container reports too: scroll does
     // not bubble, but it is still captured on the way down.
-    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    main.addEventListener("scroll", onScroll, { capture: true, passive: true });
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", onScroll, { capture: true });
+      main.removeEventListener("scroll", onScroll, { capture: true });
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [settle]);
@@ -535,21 +539,12 @@ function QueryFeed({
 
   const onAction = React.useCallback<RowAction>((row, action) => {
     const { byIp: named, mutate: run, navigate: go } = handlers.current;
-    const deviceId = named.get(row.client)?.id;
-    const addRule = (verb: "allow" | "block", scoped?: string) =>
-      void run({
-        key: `rule-${row.domain}`,
-        action: () => api.createRule({ domain: row.domain, action: verb, device_id: scoped }),
-        successTitle: verb === "allow" ? "Allow rule saved" : "Block rule saved",
-        successDetail: row.domain,
-        failureTitle: "Could not save the rule",
-      });
-
-    if (action === "allow") addRule("allow");
-    else if (action === "block") addRule("block");
-    else if (action === "allow-device") addRule("allow", deviceId);
-    else if (action === "block-device") addRule("block", deviceId);
-    else if (action === "name") go(`/devices?ip=${encodeURIComponent(row.client)}`);
+    if (action === "allow" || action === "block") {
+      void saveQuickRule({ api, mutate: run, notify }, row.domain, action, "household");
+    } else if (action === "allow-device" || action === "block-device") {
+      const verb = action === "allow-device" ? "allow" : "block";
+      void saveQuickRule({ api, mutate: run, notify }, row.domain, verb, named.get(row.client));
+    } else if (action === "name") go(`/devices?ip=${encodeURIComponent(row.client)}`);
     else {
       api
         .check(row.domain, row.client)
@@ -562,19 +557,23 @@ function QueryFeed({
 
   const columns = React.useMemo<Column<Row>[]>(
     () => [
-      { key: "ts", header: "Time", render: (row) => <TimeCell ts={row.ts} /> },
       // The domain names the row, so it is the column that takes the slack.
-      { key: "domain", header: "Domain", primary: true, render: (row) => <DomainCell domain={row.domain} /> },
+      { key: "domain", header: "Domain", primary: true, wrap: true, render: (row) => <DomainCell domain={row.domain} /> },
       {
         key: "device",
         header: "Device",
+        className: "min-w-[11rem] max-w-[14rem]",
+        wrap: true,
         render: (row) => <DeviceCell client={row.client} name={row.device_name} />,
       },
       {
         key: "verdict",
         header: "Verdict",
+        className: "min-w-[12rem]",
+        wrap: true,
         render: (row) => <VerdictCell blocked={row.blocked} list={row.list} reason={row.reason} />,
       },
+      { key: "ts", header: "Time", render: (row) => <TimeCell ts={row.ts} /> },
       {
         key: "actions",
         header: "Actions",
@@ -652,6 +651,7 @@ function QueryFeed({
     () => (
       <DataTable
         card={card}
+        caption="Queries, newest first"
         columns={columns}
         empty={empty}
         error={error}
@@ -678,7 +678,7 @@ function QueryFeed({
     <PageSections>
       {logging ? null : (
         <NoticeBanner
-          detail="Only the live stream is shown, and nothing survives a reload. Set COGWHEEL_RETENTION__HISTORY_DAYS to a non-zero number of days and restart to keep history."
+          detail="Only live queries appear here. Reloading clears them. To keep history, set COGWHEEL_RETENTION__HISTORY_DAYS above zero and apply the changes as described in Settings."
           title="Query logging is off"
           tone="warn"
         />
@@ -718,6 +718,7 @@ function QueryFeed({
         <div
           aria-describedby={hintId}
           aria-label="Query log"
+          className="@container/query-log"
           onBlur={onBlur}
           onFocus={onFocus}
           onKeyDownCapture={roving.onKeyDownCapture}
@@ -738,11 +739,8 @@ function QueryFeed({
           {table}
         </div>
 
-        {/* Under the rows but inside the card. Clear log is here, last in the
-            tab order and at the far end of the row from the two benign
-            buttons: in the header it was the first control on the page. */}
         {rows.length > 0 || filtered || clearedAt !== null ? (
-          <div className="mt-4 flex flex-wrap items-center gap-3 border-border border-t pt-4">
+          <div className="mt-4 flex flex-wrap items-center gap-2">
             {rows.length > visible ? (
               <Button onClick={() => setVisible((current) => current + ACTIVITY_VISIBLE_STEP)} variant="outline">
                 Show {ACTIVITY_VISIBLE_STEP} more
@@ -763,7 +761,7 @@ function QueryFeed({
               </Button>
             ) : null}
             {rows.length > 0 ? (
-              <span className="tabular text-muted-foreground text-xs">
+              <span className="tabular px-1 text-muted-foreground text-xs">
                 Showing {formatCount(shown.length)} of {pluralize(rows.length, "loaded row")}
               </span>
             ) : null}

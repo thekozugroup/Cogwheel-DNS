@@ -11,6 +11,7 @@ import {
   emptySettings,
 } from "@/lib/constants";
 import { notify } from "@/lib/toast";
+import { createPollTracker } from "@/data/polling";
 import {
   CogwheelActionsContext,
   CogwheelStatusContext,
@@ -83,12 +84,13 @@ function hydrateFromCache(): { snapshot: ControlPlaneSnapshot; hit: boolean; raw
 }
 
 /** The poll clock: a value and its subscribers, outside React state. */
-function createFreshnessStore(): FreshnessStore & { set: (value: number) => void } {
+function createFreshnessStore(): FreshnessStore & { set: (value: number | null) => void } {
   let value: number | null = null;
   const listeners = new Set<() => void>();
   return {
     get: () => value,
     set(next) {
+      if (next === value) return;
       value = next;
       for (const listener of listeners) listener();
     },
@@ -133,13 +135,8 @@ const FULL_LOADERS: Loader[] = [
   { field: "rules", load: (signal) => api.rules(undefined, { signal }) },
 ];
 
-/**
- * The poll set. Only the overview moves on its own; lists, devices, rules and
- * the env-only settings change when the operator changes them, so they refresh
- * on mount, on demand and after every mutation instead of every five seconds.
- */
-const LIVE_FIELDS = new Set<keyof ControlPlaneSnapshot>(["overview"]);
-const LIVE_LOADERS = FULL_LOADERS.filter((loader) => LIVE_FIELDS.has(loader.field));
+/** Pause and resume only need to recheck the overview. */
+const LIVE_LOADERS = FULL_LOADERS.filter(({ field }) => field === "overview");
 
 export function CogwheelProvider({ children }: { children: React.ReactNode }) {
   const [store] = React.useState(() => createSnapshotStore(INITIAL));
@@ -150,8 +147,11 @@ export function CogwheelProvider({ children }: { children: React.ReactNode }) {
   // to hand every screen a fresh overview object identical to the old one.
   const lastJson = React.useRef<Partial<Record<Field, string>>>({});
   const [phase, setPhase] = React.useState<LoadPhase>("loading");
-  const [error, setError] = React.useState<string | null>(null);
-  const [stale, setStale] = React.useState(false);
+  const [polls] = React.useState(createPollTracker);
+  const [failures, setFailures] = React.useState(polls.failures);
+  const [cached, setCached] = React.useState(false);
+  const error = Object.values(failures)[0] ?? null;
+  const stale = (cached && phase === "loading") || error !== null;
   // Not state: it moves on every successful poll, and as state it re-rendered
   // the provider — and through it every consumer — every five seconds. Only
   // the stale banner reads it, through `useLastUpdatedAt()`.
@@ -186,29 +186,26 @@ export function CogwheelProvider({ children }: { children: React.ReactNode }) {
       background.current = controller;
     }
 
-    const results = await Promise.allSettled(
-      loaders.map(async (loader) => ({ field: loader.field, value: await loader.load(controller.signal) })),
-    );
+    const results = await Promise.allSettled(loaders.map(({ load }) => load(controller.signal)));
     // Whoever replaced this run owns the ref now, so only the current occupant clears it.
     if (foreground.current === controller) foreground.current = null;
     if (background.current === controller) background.current = null;
     if (controller.signal.aborted) return;
 
     const patch: Record<string, unknown> = {};
-    const failures: string[] = [];
+    const now = Date.now();
 
-    for (const result of results) {
+    for (const [index, result] of results.entries()) {
+      const { field } = loaders[index];
+      // Record even byte-identical answers. Recovery may leave the data unchanged.
+      polls.record(field, result.status === "fulfilled" ? null : errorMessage(result.reason), now);
       if (result.status === "fulfilled") {
-        const { field, value } = result.value;
+        const value = result.value;
         const json = JSON.stringify(value);
         if (json === lastJson.current[field]) continue;
         lastJson.current[field] = json;
         patch[field] = value;
         writeCacheRaw(CACHE_KEY_BY_FIELD[field], json);
-      } else if (!(result.reason instanceof DOMException && result.reason.name === "AbortError")) {
-        // The reason alone. It used to lead with the field — "overview: The
-        // control plane is unreachable." — which is the code's name for it.
-        failures.push(errorMessage(result.reason));
       }
     }
 
@@ -228,24 +225,18 @@ export function CogwheelProvider({ children }: { children: React.ReactNode }) {
 
     // A partial failure keeps the last-known values on screen and flags them as
     // stale — a blank page would throw away information the operator still needs.
-    const answered = results.some((result) => result.status === "fulfilled");
-    if (answered) {
-      setLastUpdatedAt(Date.now());
-      setConnected(true);
-    }
-    if (failures.length === 0) {
-      setError(null);
-      setStale(false);
-    } else {
-      setError(failures[0]);
-      setStale(true);
-    }
-
+    if (results.some((result) => result.status === "fulfilled")) setConnected(true);
+    setFailures(polls.failures);
+    setLastUpdatedAt(polls.lastUpdatedAt());
     setPhase("ready");
-  }, [setData, setLastUpdatedAt]);
+  }, [polls, setData, setLastUpdatedAt]);
 
   const reload = React.useCallback(() => run(FULL_LOADERS, "foreground"), [run]);
-  const refresh = React.useCallback(() => run(LIVE_LOADERS, "background"), [run]);
+  // Healthy polls read only the overview. Add failed fields until each recovers.
+  const refresh = React.useCallback(
+    () => run(FULL_LOADERS.filter(({ field }) => polls.shouldPoll(field)), "background"),
+    [polls, run],
+  );
 
   // A local write means the screen no longer shows what the server last sent,
   // so the next answer for those fields must be applied even if it equals it.
@@ -267,7 +258,7 @@ export function CogwheelProvider({ children }: { children: React.ReactNode }) {
     if (hit) {
       setData(snapshot);
       lastJson.current = { ...raw };
-      setStale(true);
+      setCached(true);
     }
     void reload();
     return () => {
@@ -361,8 +352,8 @@ export function CogwheelProvider({ children }: { children: React.ReactNode }) {
     [store, freshness, reload, refresh, patch, mutate],
   );
   const status = React.useMemo<CogwheelStatus>(
-    () => ({ phase, error, stale, busy, connected, upstreamFailing: upstreamDown }),
-    [phase, error, stale, busy, connected, upstreamDown],
+    () => ({ phase, failures, error, stale, busy, connected, upstreamFailing: upstreamDown }),
+    [phase, failures, error, stale, busy, connected, upstreamDown],
   );
 
   return (

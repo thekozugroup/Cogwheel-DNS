@@ -10,16 +10,9 @@ const statusVariants = tv({
     "shrink-0 rounded-full",
     "flex items-center justify-center",
     "font-medium text-[10px]",
-    "ring-2 ring-background",
   ],
   variants: {
-    /**
-     * The dot itself is the §3.3 "Status dot" pattern — a 400 fill, always
-     * paired with a text label by its callers. Any glyph placed inside sits on
-     * a mid-luminance 400 surface that does not change between themes, so the
-     * glyph colour must not change either: plain white on green-400 is
-     * 1.60:1, while neutral-950 clears 6:1 on every accent here.
-     */
+    // The adjacent label carries the status in words.
     variant: {
       default: "bg-foreground text-background",
       success: "bg-success text-neutral-950",

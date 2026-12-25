@@ -1,25 +1,14 @@
-import React from "react";
+import { useSyncExternalStore } from "react";
 
-const MOBILE_BREAKPOINT = 768;
+// Match Tailwind's md breakpoint, including a larger default font in the
+// browser. A drawer rendered into the desktop column would hide the menu.
+const mobile = window.matchMedia("(width < 48rem)");
 
-export const useIsMobile = () => {
-  const [isMobile, setIsMobile] = React.useState<boolean | undefined>(
-    undefined
-  );
+function subscribe(onChange: () => void) {
+  mobile.addEventListener("change", onChange);
+  return () => mobile.removeEventListener("change", onChange);
+}
 
-  React.useEffect(() => {
-    const mql = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`);
-
-    const onChange = () => {
-      setIsMobile(window.innerWidth < MOBILE_BREAKPOINT);
-    };
-
-    mql.addEventListener("change", onChange);
-
-    setIsMobile(window.innerWidth < MOBILE_BREAKPOINT);
-
-    return () => mql.removeEventListener("change", onChange);
-  }, []);
-
-  return !!isMobile;
-};
+export function useIsMobile() {
+  return useSyncExternalStore(subscribe, () => mobile.matches);
+}

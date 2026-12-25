@@ -1,7 +1,6 @@
 import React from "react";
 import {
   AlertDialog,
-  AlertDialogBody,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -51,6 +50,7 @@ export function ConfirmDialog({
   const [working, setWorking] = React.useState(false);
 
   const confirm = async () => {
+    if (working) return;
     setWorking(true);
     try {
       await onConfirm();
@@ -73,28 +73,22 @@ export function ConfirmDialog({
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         {consequence && consequence.length > 0 ? (
-          <AlertDialogBody>
-            {/* The §3.3 tint, not free-floating red prose. Sixty words of
-                untinted red-700 was the largest chromatic mass in the product
-                and the only place red appeared as text rather than as a dot;
-                inside a tinted aside the same sentence reads as marked out
-                rather than as an alarm. The description above stays plain, and
-                this line carries only what the description does not. */}
+          <div className="px-panel pb-panel">
             <div
               className={cn(
-                "space-y-2 rounded-xl border px-3 py-3 text-sm",
+                "space-y-2 rounded-xl p-3 text-sm",
                 tone === "bad"
-                  ? "border-destructive/24 bg-destructive/8 text-destructive-foreground"
+                  ? "bg-destructive/10 text-destructive-foreground"
                   : tone === "warn"
-                    ? "border-warning/32 bg-warning/10 text-warning-foreground"
-                    : "border-border bg-muted text-foreground",
+                    ? "bg-warning/12 text-warning-foreground"
+                    : "bg-muted text-foreground",
               )}
             >
               {(typeof consequence === "string" ? [consequence] : consequence).map((line) => (
                 <p key={line}>{line}</p>
               ))}
             </div>
-          </AlertDialogBody>
+          </div>
         ) : null}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={working}>Cancel</AlertDialogCancel>

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { SectionCard } from "@/components/app/section-card";
 import { StatusPill } from "@/components/app/status-indicator";
+import { NoticeBanner } from "@/components/app/states";
 import { DomainName } from "@/components/app/domain-name";
 import { DomainField, RowButtonSlot, RuleActionField } from "@/routes/rule-fields";
 
@@ -21,8 +22,8 @@ import { DomainField, RowButtonSlot, RuleActionField } from "@/routes/rule-field
 export function RulesCard() {
   const rules = useSnapshot("rules");
   const { devices } = useSnapshot("devices");
-  const { busy } = useCogwheelStatus();
-  const { mutate } = useCogwheelActions();
+  const { busy, failures } = useCogwheelStatus();
+  const { mutate, reload } = useCogwheelActions();
   const [domain, setDomain] = React.useState("");
   const [action, setAction] = React.useState<RuleAction>("block");
   const [error, setError] = React.useState<string | undefined>();
@@ -94,22 +95,31 @@ export function RulesCard() {
       footer={<p className="text-muted-foreground text-sm">Allow beats block. A domain covers its subdomains.</p>}
       title="Rules"
     >
-      <div className="space-y-8">
-        <section aria-labelledby={ids.household} className="space-y-4">
+      {failures.rules ? (
+        <NoticeBanner
+          actions={<Button onClick={() => void reload()} variant="outline">Retry</Button>}
+          className="mb-4"
+          detail={failures.rules}
+          title={loaded ? "Showing last-known rules" : "Could not load rules"}
+          tone="warn"
+        />
+      ) : null}
+      <div className="grid gap-6 @min-[58rem]/card:grid-cols-2">
+        <section aria-labelledby={ids.household} className="@container/rule-form min-w-0 space-y-4">
           <div>
-            <h3 className="font-medium text-foreground text-sm" id={ids.household}>
+            <h3 className="font-semibold text-foreground text-base" id={ids.household}>
               Household rules
             </h3>
             <p className="text-muted-foreground text-sm">For every device on the network.</p>
           </div>
           <form
             aria-labelledby={ids.household}
-            className="flex flex-wrap items-start gap-x-3 gap-y-4"
+            className="grid max-w-2xl grid-cols-1 items-start gap-3 @min-[17rem]/rule-form:grid-cols-[minmax(0,1fr)_auto] @min-[32rem]/rule-form:grid-cols-[minmax(0,1fr)_auto_auto]"
             noValidate
             onSubmit={(event) => void add(event)}
           >
             <DomainField
-              className="max-w-md flex-1 basis-64"
+              className="col-span-full min-w-0 @min-[32rem]/rule-form:col-span-1"
               error={error}
               hint={notice}
               inputRef={inputRef}
@@ -139,12 +149,10 @@ export function RulesCard() {
               None yet. Add one when a list blocks something you need, or to block a domain everywhere.
             </p>
           ) : (
-            // As wide as the form above it, not the card: at 1440 the pill sat
-            // 950px from the name it belongs to.
-            <ul aria-labelledby={ids.household} className="max-w-2xl divide-y divide-border">
+            <ul aria-labelledby={ids.household} className="max-w-2xl space-y-1">
               {household.map((rule) => (
-                <li className="flex items-center gap-3 py-1.5" key={rule.id}>
-                  <span className="min-w-0 flex-1 font-mono text-sm [overflow-wrap:anywhere]">
+                <li className="flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-surface px-3 py-1" key={rule.id}>
+                  <span className="min-w-0 flex-1 basis-28 font-mono text-sm [overflow-wrap:anywhere]">
                     <DomainName name={rule.domain} />
                   </span>
                   <StatusPill
@@ -176,7 +184,7 @@ export function RulesCard() {
 
         <section aria-labelledby={ids.device} className="space-y-4">
           <div>
-            <h3 className="font-medium text-foreground text-sm" id={ids.device}>
+            <h3 className="font-semibold text-foreground text-base" id={ids.device}>
               Device rules
             </h3>
             <p className="text-muted-foreground text-sm">
@@ -192,21 +200,21 @@ export function RulesCard() {
               to give it rules of its own.
             </p>
           ) : (
-            <ul className="max-w-2xl divide-y divide-border">
+            <ul className="max-w-2xl space-y-1">
               {byDevice.map((group) => (
-                <li className="py-2" key={group.id}>
+                <li className="rounded-xl bg-surface px-3 py-2" key={group.id}>
                   <Link
                     aria-label={`Edit ${group.name}`}
-                    className="inline-flex min-h-8 items-center gap-1 rounded-sm font-medium text-foreground text-sm underline-offset-4 hover:underline pointer-coarse:min-h-11"
+                    className="inline-flex min-h-8 max-w-full items-center gap-1 rounded-sm font-medium text-foreground text-sm underline-offset-4 hover:underline pointer-coarse:min-h-11"
                     to={`/devices?device=${encodeURIComponent(group.id)}`}
                   >
-                    {group.name}
-                    <ChevronRightIcon aria-hidden className="size-3.5 text-muted-foreground" />
+                    <span className="min-w-0 wrap-anywhere">{group.name}</span>
+                    <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                   </Link>
                   <ul aria-label={`Rules for ${group.name}`}>
                     {group.rules.map((rule) => (
-                      <li className="flex items-center gap-3 py-1" key={rule.id}>
-                        <span className="min-w-0 flex-1 font-mono text-sm [overflow-wrap:anywhere]">
+                      <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1" key={rule.id}>
+                        <span className="min-w-0 flex-1 basis-28 font-mono text-sm [overflow-wrap:anywhere]">
                           <DomainName name={rule.domain} />
                         </span>
                         <StatusPill

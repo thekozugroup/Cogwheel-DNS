@@ -46,30 +46,29 @@ export function CheckDomain() {
       description="Ask what would happen right now, without waiting for the device to try."
       title="Check a domain"
     >
-      <div className="space-y-6">
+      <div className="@container/rule-form space-y-4">
         <form
           aria-label="Check a domain"
-          className="flex flex-wrap items-start gap-x-3 gap-y-4"
+          className="grid max-w-3xl items-start gap-3 @min-[32rem]/rule-form:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto]"
           noValidate
           onSubmit={(event) => void run(event)}
           role="search"
         >
           <DomainField
-            className="max-w-md flex-1 basis-64"
+            className="min-w-0"
             error={error}
             inputRef={inputRef}
             onChange={(value) => {
               setDomain(value);
               setError(undefined);
             }}
-            placeholder="www.example.com"
             searchTarget
             value={domain}
           />
           {/* The household is a real option, not a placeholder: it is the
               answer an unnamed device gets, and it was the value selected. */}
           <SelectField
-            className="min-w-0 max-w-full flex-1 basis-40 sm:w-56 sm:flex-none"
+            className="min-w-0"
             label="As device"
             onChange={setClient}
             options={[
@@ -87,13 +86,13 @@ export function CheckDomain() {
 
         <div aria-live="polite">
           {answer ? (
-            <p className="flex items-start gap-2.5 text-foreground text-sm">
+            <p className="flex max-w-3xl items-start gap-2 rounded-2xl bg-surface p-3 text-foreground text-sm">
               <Status
                 className="mt-1.5"
                 size="sm"
                 variant={answer.verdict === "block" ? "destructive" : "success"}
               />
-              <span className="min-w-0 break-words">{checkSentence(answer)}</span>
+              <span className="min-w-0 wrap-anywhere">{checkSentence(answer)}</span>
             </p>
           ) : null}
         </div>

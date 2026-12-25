@@ -23,21 +23,27 @@ function useCountdown(pausedUntil: number | null): number {
  */
 export function useProtectionSummary() {
   const overview = useSnapshot("overview");
-  const { error, connected, upstreamFailing } = useCogwheelStatus();
-  const pausedUntil = overview.protection.paused_until;
-  const remaining = useCountdown(pausedUntil);
+  const { phase, failures, error, connected, upstreamFailing } = useCogwheelStatus();
   // "Unreachable" means there has never been an answer, not that one poll
   // missed; a single failed poll is the stale banner's job.
   const offline = Boolean(error) && !connected;
   // The empty default is the only overview that has never been loaded, from
   // the network or the cache: nothing it says is true yet.
   const known = overview !== emptyOverview;
+  // A cached overview can still populate charts, but cannot verify an active
+  // pause or the device coverage of the appliance right now.
+  const current = known && phase === "ready" && !failures.overview;
+  const detailsKnown = current && !failures.devices && !failures.lists;
+  const pausedUntil = current ? overview.protection.paused_until : null;
+  const remaining = useCountdown(pausedUntil);
   const { lists, last_24h: day, ai } = overview;
   const state = protectionState({
     pausedUntil,
     offline,
+    overviewIssue: failures.overview ? (known ? "stale" : "missing") : undefined,
+    detailsKnown,
     upstreamFailing,
-    day: known
+    day: current
       ? { enabled: lists.enabled, total: lists.total, downloaded: lists.downloaded, queries: day.queries }
       : undefined,
     // The same facts Overview's answer reads, so the two never disagree.
@@ -45,5 +51,5 @@ export function useProtectionSummary() {
   });
   const paused = state.paused && remaining > 0;
 
-  return { state, paused, remaining, known, offline, listsEnabled: lists.enabled };
+  return { state, paused, remaining, known, current, detailsKnown, offline, listsEnabled: lists.enabled };
 }

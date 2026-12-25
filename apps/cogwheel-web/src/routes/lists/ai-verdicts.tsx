@@ -279,7 +279,7 @@ export function AiVerdicts({
               <span className="block font-mono text-sm [overflow-wrap:anywhere]">
                 <DomainName name={row.domain} />
               </span>
-              <span className="block truncate text-muted-foreground text-xs">{site(row)}</span>
+              <span className="block wrap-anywhere text-muted-foreground text-xs">{site(row)}</span>
             </span>
             {answer(row)}
           </>
@@ -343,13 +343,13 @@ export function AiVerdicts({
           actions={menu(row)}
           detail={
             <>
-              <span className="block">
+              <span className="block wrap-anywhere">
                 {row.verdict === "ignore" ? (
                   "Lists decide"
                 ) : (
                   <span className="font-medium text-foreground">{row.verdict === "block" ? "Block" : "Allow"}</span>
                 )}{" "}
-                · {sureWords(row, true)} · {site(row)}
+                · {sureWords(row, true)} · {site(row)} · {formatRelative(row.judged_at)}
               </span>
               {notes.length > 0 ? <span className="mt-1 block">{notes.join(" · ")}</span> : null}
               {answer(row)}
@@ -360,7 +360,6 @@ export function AiVerdicts({
               <Status size="sm" variant={row.verdict === "block" ? "destructive" : "success"} />
             )
           }
-          meta={formatRelative(row.judged_at)}
           title={<DomainName name={row.domain} />}
           titleClassName="font-mono"
           wrapTitle
@@ -426,22 +425,22 @@ export function AiVerdicts({
   return (
     <div className="space-y-4" ref={rootRef}>
       <div className="flex flex-wrap items-start gap-x-gutter gap-y-4">
-        <div className="flex flex-col gap-2">
+        <div className="flex min-w-0 flex-col gap-2">
           <GroupLabel id={viewLabel}>Show</GroupLabel>
           <SegmentGroup
             aria-labelledby={viewLabel}
-            className="w-fit rounded-lg border p-0.5 pointer-fine:h-8"
+            className="w-fit max-w-full flex-wrap"
             onValueChange={(details) => {
               if (details.value === "changes" || details.value === "all") setView(details.value);
             }}
             value={view}
           >
-            <SegmentGroupItem className="px-3" value="changes">
+            <SegmentGroupItem className="min-w-0 grow px-3 py-1" value="changes">
               <SegmentGroupItemText className="text-sm">
                 Changes (<span className="tabular">{formatCount(changes)}</span>)
               </SegmentGroupItemText>
             </SegmentGroupItem>
-            <SegmentGroupItem className="px-3" value="all">
+            <SegmentGroupItem className="min-w-0 grow px-3 py-1" value="all">
               <SegmentGroupItemText className="text-sm">
                 All judged (<span className="tabular">{formatCount(all)}</span>)
               </SegmentGroupItemText>
@@ -473,6 +472,7 @@ export function AiVerdicts({
       >
         <DataTable
           card={card}
+          caption="AI list verdicts"
           columns={columns}
           empty={empty}
           error={error}
