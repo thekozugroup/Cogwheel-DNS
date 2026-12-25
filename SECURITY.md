@@ -66,8 +66,8 @@ the house looked at, kept for 7 days and capped at 250,000 rows by default.
 `COGWHEEL_RETENTION__HISTORY_DAYS=0` switches the raw log off entirely and keeps only the hourly
 per-device counts, which are numbers rather than browsing history.
 
-**The dashboard keeps a browser cache.** The most recent Overview, settings, devices,
-lists and rules can remain in local storage. These snapshots include domain rankings,
+The dashboard also keeps a browser cache. The most recent Overview, settings,
+devices, lists and rules can remain in local storage. These snapshots include domain rankings,
 list URLs and private addresses. Filters and device links can appear in browser history.
 The dashboard does not store the full Activity feed or the OpenRouter key in that cache.
 Use a trusted browser profile. To remove local traces, clear site data and the relevant
