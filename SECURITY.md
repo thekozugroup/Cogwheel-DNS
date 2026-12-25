@@ -4,9 +4,11 @@
 
 **Do not open a public issue.**
 
-Report privately through GitHub's [Security
-Advisories](https://github.com/thekozugroup/Cogwheel-DNS/security/advisories/new), which opens a
-thread visible only to the maintainers.
+Open the repository's [Security tab](https://github.com/thekozugroup/Cogwheel-DNS/security)
+while signed in. If **Report a vulnerability** is available, use it to start a
+private report. If the button is missing, keep the details private and ask the
+maintainer to enable private vulnerability reporting. An ordinary issue, discussion
+or pull request would expose your report.
 
 Include what an attacker can do and what they need to already have (a device on the LAN? a
 browser on a device on the LAN? control of a blocklist you subscribe to?), steps to reproduce —

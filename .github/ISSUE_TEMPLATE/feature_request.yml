@@ -5,28 +5,24 @@ body:
   - type: markdown
     attributes:
       value: |
-        Cogwheel has a deliberately narrow
-        [scope boundary](https://github.com/thekozugroup/Cogwheel-DNS/blob/main/docs/ARCHITECTURE.md#1-scope-boundary--what-cogwheel-is-not):
-        it is a DNS filter for one household network, and it does not do threat feeds,
-        multi-node sync, VPN or exit-node integration, notifications, a backup API or a
-        metrics exporter. It does no model classification on the DNS path, and the one
-        opt-in exception off it, AI review, is bounded by
-        [ADR 0002](https://github.com/thekozugroup/Cogwheel-DNS/blob/main/docs/adr/0002-ai-review-tier.md):
-        a new AI idea extends that record or argues a new one. A request that needs one of
-        those is likely out of scope — but say it anyway, because the boundary is worth
-        arguing about and sometimes the answer is a configuration change rather than a no.
+        Cogwheel filters DNS on one household network. Check the
+        [project scope](https://github.com/thekozugroup/Cogwheel-DNS/blob/main/docs/ARCHITECTURE.md#1-scope-boundary--what-cogwheel-is-not)
+        and, for suggestions involving AI, the
+        [privacy and cost limits](https://github.com/thekozugroup/Cogwheel-DNS/blob/main/docs/adr/0002-ai-review-tier.md).
 
-        **"Support this blocklist" is almost never a feature request.** Any list URL already
-        works, in `hosts`, `domains` or Adblock syntax — add it on the Lists page. The preset
-        picker is a convenience, not the set of lists Cogwheel can read.
+        **Adding a blocklist?** Try **Lists → Add a list → More lists**. Enter
+        the list's name and URL there, even if it is missing from the presets.
+
+        **This form is public.** Remove personal details and follow the
+        [security policy](https://github.com/thekozugroup/Cogwheel-DNS/blob/main/SECURITY.md)
+        for any suspected vulnerability.
 
   - type: textarea
     id: problem
     attributes:
       label: What is the problem
       description: |
-        Describe the situation you are in, not the feature you have in mind. The best
-        requests here have come from someone explaining what went wrong on their network.
+        What are you trying to do, and where do you get stuck?
       placeholder: |
         Two of us change filtering rules. When a site breaks, neither of us can tell whether
         the other allowed something last week or whether a list updated.
@@ -37,7 +33,7 @@ body:
     id: proposal
     attributes:
       label: What would you like it to do
-      description: If you have a specific shape in mind, say so. If you do not, that is fine too.
+      description: Describe the result you would like to see.
     validations:
       required: true
 
@@ -46,8 +42,7 @@ body:
     attributes:
       label: What you do instead today
       description: |
-        The workaround matters. A request with a painful workaround is a stronger case than
-        one where nobody has needed it enough to work around at all.
+        If you have a workaround, what makes it difficult?
 
   - type: dropdown
     id: area
