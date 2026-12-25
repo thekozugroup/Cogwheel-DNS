@@ -131,7 +131,7 @@ function OverviewSkeleton() {
   return (
     <>
       {[0, 1].map((key) => (
-        <div aria-busy="true" aria-label="Loading" className="min-h-[280px] rounded-3xl bg-card p-panel" key={key}>
+        <div aria-hidden className="min-h-[280px] rounded-3xl bg-card p-panel" key={key}>
           <Skeleton className="h-6 w-2/3 max-w-52" />
           <Skeleton className="mt-5 h-12 w-1/2" />
           <Skeleton className="mt-14 h-5 w-3/4" />

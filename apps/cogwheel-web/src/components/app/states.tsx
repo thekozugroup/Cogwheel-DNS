@@ -83,7 +83,7 @@ export function LoadingSkeleton({
     // The same container-query grid as Overview's tiles, so the columns do not
     // jump from two to one (320px, or 200% text) when the numbers arrive.
     return (
-      <div aria-busy="true" aria-label="Loading" className={cn("@container", className)}>
+      <div aria-hidden className={cn("@container", className)}>
         <div className="grid grid-cols-1 gap-gutter @2xs:grid-cols-2 @3xl:grid-cols-4">
           {keys.map((key) => (
             <div className="rounded-3xl bg-card p-gutter" key={key}>
@@ -99,7 +99,7 @@ export function LoadingSkeleton({
 
   if (variant === "text") {
     return (
-      <div aria-busy="true" aria-label="Loading" className={cn("space-y-2", className)}>
+      <div aria-hidden className={cn("space-y-2", className)}>
         {keys.map((key) => (
           <Skeleton className="h-4 w-full last:w-2/3" key={key} />
         ))}
@@ -108,7 +108,7 @@ export function LoadingSkeleton({
   }
 
   return (
-    <div aria-busy="true" aria-label="Loading" className={cn("space-y-2", className)}>
+    <div aria-hidden className={cn("space-y-2", className)}>
       <Skeleton className="h-8 w-full" />
       {keys.map((key) => (
         <Skeleton className="h-10 w-full" key={key} />

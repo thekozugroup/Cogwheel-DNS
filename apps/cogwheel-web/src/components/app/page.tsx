@@ -8,11 +8,14 @@ export function PageShell({ children, className }: { children: React.ReactNode; 
   return (
     <div
       className={cn(
-        "@container/page mx-auto w-full max-w-[1440px] px-[16px] pt-3 pb-[max(24px,env(safe-area-inset-bottom))]",
+        "group/page @container/page mx-auto w-full max-w-[1440px] px-[16px] pt-3 pb-[max(24px,env(safe-area-inset-bottom))]",
         "sm:px-[24px] md:pt-[32px] xl:px-[36px] xl:pt-[40px] xl:pb-[36px]",
         className,
       )}
     >
+      {/* Several cards can load together. Expose one indeterminate progress bar
+          until the last placeholder leaves the page. */}
+      <progress aria-label="Loading" className="sr-only hidden group-has-[[data-slot=skeleton]]/page:block" />
       {children}
     </div>
   );
