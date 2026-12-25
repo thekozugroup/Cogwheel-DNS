@@ -283,6 +283,50 @@ async fn the_overview_has_the_shape_the_page_draws() {
 }
 
 #[tokio::test]
+async fn overview_advertises_only_the_bound_ip_unless_listening_on_all_interfaces() {
+    let harness = Harness::new().await;
+    // Stand in for host discovery without depending on the test runner's interfaces.
+    harness.state.connect_targets.set(vec!["192.0.2.10".into()]);
+    for (bind, expected) in [
+        ("127.0.0.1:30053", "127.0.0.1"),
+        ("192.0.2.20:30053", "192.0.2.20"),
+        ("[::1]:30053", "::1"),
+        ("[2001:db8::2]:30053", "2001:db8::2"),
+        ("0.0.0.0:30053", "192.0.2.10"),
+        ("[::]:30053", "192.0.2.10"),
+    ] {
+        let mut state = harness.state.clone();
+        let config = Arc::make_mut(&mut state.config);
+        config.advertised_dns_targets.clear();
+        config.dns_udp_bind_addr = bind.parse().expect("UDP bind address");
+        config.advertised_dns_port = config.dns_udp_bind_addr.port();
+        let connect = overview::overview(State(state))
+            .await
+            .expect("overview")
+            .data
+            .connect;
+        assert_eq!(connect.targets, [expected], "UDP bind {bind}");
+        assert_eq!(connect.port, 30053);
+    }
+}
+
+#[tokio::test]
+async fn overview_explicit_targets_and_port_override_a_specific_bind() {
+    let mut harness = Harness::new().await;
+    let config = Arc::make_mut(&mut harness.state.config);
+    config.dns_udp_bind_addr = "127.0.0.1:30053".parse().expect("loopback bind");
+    config.advertised_dns_targets = vec!["192.0.2.15".into(), "2001:db8::15".into()];
+    config.advertised_dns_port = 53;
+    let connect = overview::overview(State(harness.state.clone()))
+        .await
+        .expect("overview")
+        .data
+        .connect;
+    assert_eq!(connect.targets, ["192.0.2.15", "2001:db8::15"]);
+    assert_eq!(connect.port, 53);
+}
+
+#[tokio::test]
 async fn the_settings_dump_describes_this_process() {
     let harness = Harness::new().await;
     let page = settings::settings(State(harness.state.clone()))
