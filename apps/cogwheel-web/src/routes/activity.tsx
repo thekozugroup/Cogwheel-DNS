@@ -2,7 +2,7 @@ import React from "react";
 import { useNavigate } from "react-router-dom";
 import { ActivityIcon, SearchXIcon, Trash2Icon } from "lucide-react";
 import { api, errorMessage, type Device, type StreamQueryEvent } from "@/lib/api";
-import { clearLogConsequences, whySentence } from "@/lib/derive";
+import { clearLogConsequences } from "@/lib/derive";
 import { formatClock, formatCount, pluralize } from "@/lib/format";
 import { notify } from "@/lib/toast";
 import {
@@ -49,6 +49,8 @@ import {
   VerdictCell,
 } from "./activity/rows";
 import { QueryFilters } from "./activity/filters";
+import { useHistoryReads } from "./activity/use-history-reads";
+import { useQueryExplanation } from "./activity/use-query-explanation";
 import { useQueryFilters } from "./activity/use-query-filters";
 
 /** How long a still mouse over the list keeps holding it. */
@@ -115,12 +117,12 @@ function QueryFeed({
   const [feed, setFeed] = React.useState<Feed>({ rows: [], cursor: null });
   const [logging, setLogging] = React.useState(true);
   const [loading, setLoading] = React.useState(true);
-  const [loadingOlder, setLoadingOlder] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [attempt, setAttempt] = React.useState(0);
+  const { beginRead, cancelReads, loadingOlder } = useHistoryReads(filters, attempt);
   const [clearing, setClearing] = React.useState(false);
   const [clearedAt, setClearedAt] = React.useState<number | null>(null);
-  const [why, setWhy] = React.useState<string | null>(null);
+  const { why, dismissWhy, explain } = useQueryExplanation(filters);
   // A page of history is 200 rows; the table draws 50 of them until asked for
   // more. On a phone that is the difference between a page eleven screens long
   // and one forty-nine screens long.
@@ -143,9 +145,8 @@ function QueryFeed({
   const [answeredBefore, setAnsweredBefore] = React.useState(false);
 
   React.useEffect(() => {
-    filtersRef.current = filters;
     loggingRef.current = logging;
-  });
+  }, [logging]);
 
   /* ---------------------------------------------------------------- rows */
 
@@ -161,24 +162,29 @@ function QueryFeed({
     setHeldCount(0);
     arrived.current += rows.length;
 
-    if (overflow && loggingRef.current) {
+    const refresh = overflow && loggingRef.current ? beginRead("refresh") : undefined;
+    if (refresh) {
       // More arrived than the buffer keeps. The log has every one of them, so
       // it is read again rather than showing 500 rows with a hole behind them.
+      setLoading(true);
       api
-        .queries({ ...filtersRef.current, limit: ACTIVITY_PAGE_SIZE })
-        .then((page) =>
-          React.startTransition(() =>
-            setFeed((current) =>
-              withHistory(page.rows, [...rows, ...current.rows.filter((row) => row.id === null)], page.next_before),
-            ),
-          ),
-        )
-        .catch(() => React.startTransition(() => setFeed((current) => prepend(current, rows))));
+        .queries({ ...filtersRef.current, limit: ACTIVITY_PAGE_SIZE }, { signal: refresh.signal })
+        .then((page) => React.startTransition(() => setFeed((current) => {
+          if (refresh.signal.aborted) return current;
+          return withHistory(page.rows, [...rows, ...current.rows.filter((row) => row.id === null)], page.next_before);
+        })))
+        .catch(() => React.startTransition(() => setFeed((current) => (
+          refresh.signal.aborted ? current : prepend(current, rows)
+        ))))
+        .finally(() => {
+          refresh.finish();
+          if (!refresh.signal.aborted) setLoading(false);
+        });
       return;
     }
     if (urgent) setFeed((current) => prepend(current, rows));
     else React.startTransition(() => setFeed((current) => prepend(current, rows)));
-  }, []);
+  }, [beginRead]);
 
   /** Recomputes whether rows are held, from the refs the event handlers keep current. */
   const settle = React.useCallback(() => {
@@ -228,9 +234,10 @@ function QueryFeed({
   const stream = useQueryStream(true, onFrames);
 
   const previousHistory = React.useRef({ filters, attempt });
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     const previous = previousHistory.current;
     previousHistory.current = { filters, attempt };
+    filtersRef.current = filters;
     const textOnly =
       previous.attempt === attempt &&
       previous.filters.q !== filters.q &&
@@ -238,47 +245,56 @@ function QueryFeed({
       previous.filters.unnamed === filters.unnamed &&
       previous.filters.blocked === filters.blocked;
 
-    const controller = new AbortController();
+    const history = beginRead("history");
+    if (!history) return;
+    setLoading(true);
+    if (previous.filters !== filters) {
+      setFeed((current) => ({
+        rows: current.rows.filter((row) => row.id === null && matches(row, filters)),
+        cursor: null,
+      }));
+      const rows = held.current.rows.filter((row) => matches(row, filters));
+      held.current = { rows, total: rows.length, overflow: false };
+      setHeldCount(rows.length);
+      setVisible(ACTIVITY_VISIBLE_STEP);
+    }
     // A zero-delay task lets StrictMode cancel its first effect setup before
     // it starts a request. Only text edits wait for the debounce interval.
     const timer = window.setTimeout(() => {
-      setLoading(true);
+      if (history.signal.aborted) return;
       api
-        .queries({ ...filters, limit: ACTIVITY_PAGE_SIZE }, { signal: controller.signal })
+        .queries({ ...filters, limit: ACTIVITY_PAGE_SIZE }, { signal: history.signal })
         .then((page) => {
-          if (controller.signal.aborted) return;
+          if (history.signal.aborted) return;
           // Rows held so far were held under the previous filters. The page
           // has every one of them that was logged; the rest are the newest
           // few seconds the writer has not flushed, kept if they still match.
           const waiting = held.current.rows;
           held.current = NOTHING_HELD;
           setHeldCount(0);
-          setFeed((current) =>
-            withHistory(
+          setFeed((current) => {
+            if (history.signal.aborted) return current;
+            return withHistory(
               page.rows,
               [...waiting, ...current.rows.filter((row) => row.id === null)].filter((row) => matches(row, filters)),
               page.next_before,
-            ),
-          );
+            );
+          });
           setLogging(page.logging);
           setError(null);
         })
         .catch((cause) => {
-          if (controller.signal.aborted || (cause instanceof DOMException && cause.name === "AbortError")) return;
+          if (history.signal.aborted || (cause instanceof DOMException && cause.name === "AbortError")) return;
           setError(errorMessage(cause));
         })
         .finally(() => {
-          if (!controller.signal.aborted) setLoading(false);
+          history.finish();
+          if (!history.signal.aborted) setLoading(false);
         });
     }, textOnly ? 250 : 0);
 
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [filters, attempt]);
-
-  React.useEffect(() => setVisible(ACTIVITY_VISIBLE_STEP), [filters]);
+    return () => window.clearTimeout(timer);
+  }, [filters, attempt, beginRead]);
 
   /* ------------------------------------------------------------- holding */
 
@@ -447,34 +463,46 @@ function QueryFeed({
   /* ------------------------------------------------------------ actions */
 
   const loadOlder = async () => {
-    if (feed.cursor === null) return;
-    setLoadingOlder(true);
+    const before = feed.cursor;
+    if (before === null) return;
+    const older = beginRead("older");
+    if (!older) return;
     try {
-      const page = await api.queries({ ...filters, before: feed.cursor, limit: ACTIVITY_PAGE_SIZE });
-      setFeed((current) => ({ rows: [...current.rows, ...page.rows.map(fromLog)], cursor: page.next_before }));
+      const page = await api.queries({ ...filters, before, limit: ACTIVITY_PAGE_SIZE }, { signal: older.signal });
+      if (older.signal.aborted) return;
+      setFeed((current) => {
+        if (older.signal.aborted || current.cursor !== before) return current;
+        return { rows: [...current.rows, ...page.rows.map(fromLog)], cursor: page.next_before };
+      });
     } catch (cause) {
-      notify.error("Could not load older rows", errorMessage(cause));
+      if (!older.signal.aborted) notify.error("Could not load older rows", errorMessage(cause));
     } finally {
-      setLoadingOlder(false);
+      older.finish();
     }
   };
 
   const clearLog = async () => {
-    const result = await mutate({
+    await mutate({
       key: "clear-log",
-      action: () => api.clearQueries(),
+      action: async () => {
+        const result = await api.clearQueries();
+        if (cancelReads()) {
+          dismissWhy();
+          held.current = NOTHING_HELD;
+          setHeldCount(0);
+          setFeed({ rows: [], cursor: null });
+          setVisible(ACTIVITY_VISIBLE_STEP);
+          setClearedAt(Math.floor(Date.now() / 1000));
+          setLoading(false);
+          setError(null);
+        }
+        return result;
+      },
       after: "light",
       successTitle: "Query log cleared",
       successDetail: (outcome) => `${pluralize(outcome.deleted, "row")} deleted.`,
       failureTitle: "Could not clear the log",
     });
-    if (result) {
-      held.current = NOTHING_HELD;
-      setHeldCount(0);
-      setFeed({ rows: [], cursor: null });
-      setVisible(ACTIVITY_VISIBLE_STEP);
-      setClearedAt(Math.floor(Date.now() / 1000));
-    }
   };
 
   const byIp = React.useMemo(() => {
@@ -498,13 +526,8 @@ function QueryFeed({
       const verb = action === "allow-device" ? "allow" : "block";
       void saveQuickRule({ api, mutate: run, notify }, row.domain, verb, named.get(row.client));
     } else if (action === "name") go(`/devices?ip=${encodeURIComponent(row.client)}`);
-    else {
-      api
-        .check(row.domain, row.client)
-        .then((result) => setWhy(whySentence(row, result)))
-        .catch((cause) => notify.error("Could not check that domain", errorMessage(cause)));
-    }
-  }, []);
+    else void explain(row);
+  }, [explain]);
 
   /* -------------------------------------------------------------- table */
 
@@ -658,7 +681,7 @@ function QueryFeed({
         {why ? (
           <NoticeBanner
             actions={
-              <Button onClick={() => setWhy(null)} size="sm" variant="outline">
+              <Button onClick={dismissWhy} size="sm" variant="outline">
                 Dismiss
               </Button>
             }
@@ -712,7 +735,7 @@ function QueryFeed({
                 row id — as a time, and printed an hour in 1970. */}
             {rows.length > 0 ? (
               <Button
-                disabled={feed.cursor === null}
+                disabled={feed.cursor === null || loading}
                 isLoading={loadingOlder}
                 onClick={() => void loadOlder()}
                 variant="outline"

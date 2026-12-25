@@ -41,14 +41,17 @@ export function QueryFilters({
   const panelId = React.useId();
   const folded = (device !== "all" ? 1 : 0) + (verdict !== "all" ? 1 : 0);
 
-  const deviceOptions = React.useMemo(
-    () => [
+  const deviceOptions = React.useMemo(() => {
+    const options = [
       { value: "all", label: "All devices" },
       ...devices.map((entry) => ({ value: entry.ip_address, label: `${entry.name} (${entry.ip_address})` })),
       { value: "unnamed", label: "Unnamed devices" },
-    ],
-    [devices],
-  );
+    ];
+    // A deep link can name a single IP that has no saved device. Without
+    // an option for it, the native select would misleadingly show All.
+    if (!options.some((option) => option.value === device)) options.push({ value: device, label: device });
+    return options;
+  }, [device, devices]);
 
   return (
     <div className="@container/filters mb-4">

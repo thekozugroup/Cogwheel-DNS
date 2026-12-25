@@ -1,5 +1,5 @@
 import { AxeBuilder } from "@axe-core/playwright";
-import { expect, test as base, type Page } from "@playwright/test";
+import { expect, test as base, type Page, type Request } from "@playwright/test";
 import type { ServerResponse } from "node:http";
 import { preview, type PreviewServer } from "vite";
 import type { StreamQueryEvent } from "@/lib/api";
@@ -217,6 +217,133 @@ test("Activity reads a deep link immediately and coalesces typed searches", asyn
   await page.clock.runFor(200);
   await expect.poll(() => searches).toEqual(["doubleclick", "mail"]);
 });
+
+test("Activity shows a linked IP without a device name and lets the user clear it", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 });
+  const client = household.devices.unnamed_clients[0].ip;
+  const device = page.getByRole("combobox", { name: "Device" });
+  await page.goto(origin + "/activity?verdict=blocked&client=" + client);
+  await expect(device).toHaveValue(client);
+  await expect(device.locator("option:checked")).toHaveText(client);
+  const refreshed = page.waitForRequest((request) => {
+    const url = new URL(request.url());
+    return url.pathname === "/api/v1/queries" && !url.searchParams.has("client");
+  });
+  await device.selectOption("all");
+  await expect(device).toHaveValue("all");
+  await expect(page).toHaveURL(origin + "/activity?verdict=blocked");
+  expect(new URL((await refreshed).url()).searchParams.get("blocked")).toBe("true");
+});
+
+test("Activity drops unrelated results and their cursor when a new filter fails", async ({ page, appliance }) => {
+  const history = appliance.data.queries;
+  history.next_before = history.rows.at(-1)!.id;
+  await page.goto(origin + "/activity");
+  const older = page.getByRole("button", { name: /Load older than/ });
+  await expect(older).toBeEnabled();
+  appliance.unavailable.add("queries");
+  await page.getByRole("searchbox", { name: "Domain contains" }).fill("absent.invalid");
+  const retry = page.getByRole("button", { name: "Try again" });
+  await expect(retry).toBeVisible();
+  await expect(page.locator("main [data-row-actions]")).toHaveCount(0);
+  await expect(older).toHaveCount(0);
+  history.rows = [];
+  history.next_before = null;
+  appliance.unavailable.delete("queries");
+  await retry.click();
+  await expect(page.getByText("No queries match these filters")).toBeVisible();
+});
+
+// An aborted request has no response. Otherwise let the read and next
+// render finish before checking that the replacement state survived it.
+async function afterResponse(page: Page, request: Request) {
+  await (await request.response())?.finished();
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  }));
+}
+
+async function clearLog(page: Page) {
+  await page.getByRole("button", { name: "Clear log", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Clear log", exact: true }).click();
+}
+
+for (const [change, lateStatus] of [["filter", 200], ["filter", 503], ["clear", 200]] as const) {
+  test(`Activity ignores a late ${lateStatus} from Load older after a ${change}`, async ({ page, appliance }) => {
+    const history = appliance.data.queries;
+    history.next_before = history.rows.at(-1)!.id;
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => { release = resolve; });
+    await page.route(origin + "/api/v1/queries**", async (route) => {
+      const request = route.request();
+      if (request.method() === "DELETE") return route.fulfill({ json: { data: { deleted: history.rows.length } } });
+      const params = new URL(request.url()).searchParams;
+      if (params.has("before")) {
+        const row = { ...history.rows[0], id: 0, domain: "old.example.net" };
+        await hold;
+        if (lateStatus === 503) return route.fulfill({ status: 503, json: { error: "Unavailable" } });
+        return route.fulfill({ json: { data: { ...history, rows: [row], next_before: null } } });
+      }
+      if (params.has("q")) return route.fulfill({ json: { data: { ...history, rows: [], next_before: null } } });
+      return route.fallback();
+    });
+    await page.goto(origin + "/activity");
+    const older = page.waitForRequest((request) => new URL(request.url()).searchParams.has("before"));
+    await page.getByRole("button", { name: /Load older than/ }).click();
+    const pending = await older;
+    const empty = page.getByText(change === "filter" ? "No queries match these filters" : "Log cleared", { exact: true });
+    try {
+      if (change === "filter") {
+        await page.getByRole("searchbox", { name: "Domain contains" }).fill("absent.invalid");
+      } else await clearLog(page);
+      await expect(empty).toBeVisible();
+    } finally {
+      release();
+    }
+    await afterResponse(page, pending);
+    await expect(empty).toBeVisible();
+    await expect(page.locator("main [data-row-actions]")).toHaveCount(0);
+    await expect(page.getByText("Could not load older rows")).toHaveCount(0);
+  });
+}
+
+for (const change of ["filter", "clear"] as const) {
+  test(`Activity removes a query explanation after a ${change}`, async ({ page, appliance }) => {
+    const { domain, list } = appliance.data.queries.rows[0];
+    const result = { domain, verdict: "block", reason: "list", list, scope: "household", device_name: null, ai: null };
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => { release = resolve; });
+    await page.route(origin + "/api/v1/check**", async (route) => {
+      if (change === "clear") await hold;
+      return route.fulfill({ json: { data: result } });
+    });
+    await page.route(origin + "/api/v1/queries", (route) => route.request().method() === "DELETE"
+      ? route.fulfill({ json: { data: { deleted: appliance.data.queries.rows.length } } })
+      : route.fallback());
+    await page.goto(origin + "/activity");
+    await page.getByRole("button", { name: `Actions for ${domain}`, exact: true }).first().click();
+    const check = page.waitForRequest((request) => new URL(request.url()).pathname === "/api/v1/check");
+    await page.getByRole("menuitem", { name: "Why?" }).click();
+    const pending = await check;
+    const explanation = page.getByText(domain + " — Blocked for everyone");
+    try {
+      if (change === "filter") {
+        await expect(explanation).toBeVisible();
+        appliance.data.queries.rows = [];
+        await page.getByRole("searchbox", { name: "Domain contains" }).fill("absent.invalid");
+        await expect(page.getByText("No queries match these filters")).toBeVisible();
+      } else {
+        await clearLog(page);
+        await expect(page.getByText("Log cleared", { exact: true })).toBeVisible();
+      }
+    } finally {
+      release();
+    }
+    await afterResponse(page, pending);
+    await expect(explanation).toHaveCount(0);
+    await expect(page.getByText("Could not check that domain")).toHaveCount(0);
+  });
+}
 
 test("Activity holds a new query while the phone log is scrolled away from the first row", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 740 });
