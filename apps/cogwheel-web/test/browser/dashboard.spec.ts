@@ -566,6 +566,10 @@ for (const [path, name, expected] of [
 }
 
 if (process.env.UPDATE_SCREENSHOTS === "1") {
+  // Ask Chromium to repaint whole tiles. Partial repaints can leave slightly
+  // different antialiasing around the Live switch after the log arrives.
+  test.use({ launchOptions: { args: ["--disable-partial-raster"] } });
+
   for (const [name, path, width, height, colorScheme] of [
     ["overview", "/", 1440, 1000, "light"],
     ["overview-dark", "/", 1440, 1000, "dark"],
