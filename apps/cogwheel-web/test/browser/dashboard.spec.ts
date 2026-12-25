@@ -1,5 +1,5 @@
 import { AxeBuilder } from "@axe-core/playwright";
-import { expect, test as base } from "@playwright/test";
+import { expect, test as base, type Page } from "@playwright/test";
 import { preview, type PreviewServer } from "vite";
 import { household, now } from "./household";
 
@@ -243,15 +243,45 @@ test("a long error scrolls within the notification without moving Dismiss", asyn
   expect(await dismiss.boundingBox()).toEqual(before);
 });
 
+async function checkAccessibility(page: Page) {
+  const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(result.violations.map(({ id, nodes }) => ({ id, targets: nodes.map((n) => n.target) }))).toEqual([]);
+}
+
 for (const [path, expected] of [
   ["/", "Your household is protected"], ["/activity", "doubleclick.net"], ["/devices", "Living room TV"],
   ["/lists", "Set up AI review"], ["/settings", "Upstream servers"],
 ]) {
+  test(path + " has an accessible loading state before data arrives", async ({ page }) => {
+    // Keep the placeholders on screen until axe finishes. Fall back to the
+    // fixture's normal request checks when the test releases the responses.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    await page.route(origin + "/api/v1/**", async (route) => {
+      await held;
+      await route.fallback();
+    });
+    const main = page.getByRole("main");
+    const placeholder = main.locator('[data-slot="skeleton"]').first();
+    const loading = main.getByRole("progressbar", { name: "Loading", exact: true });
+    try {
+      await page.goto(origin + path);
+      await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(placeholder).toBeVisible();
+      await expect(loading).toHaveCount(1);
+      await checkAccessibility(page);
+    } finally {
+      release();
+    }
+    await expect(page.getByText(expected, { exact: true }).first()).toBeVisible();
+    await expect(placeholder).toBeHidden();
+    await expect(loading).toHaveCount(0);
+  });
+
   test(path + " renders without page overflow or automated WCAG violations", async ({ page }) => {
     await page.goto(origin + path);
     await expect(page.getByText(expected, { exact: true }).first()).toBeVisible();
-    const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-    expect(result.violations.map(({ id, nodes }) => ({ id, targets: nodes.map((n) => n.target) }))).toEqual([]);
+    await checkAccessibility(page);
     for (const width of [1280, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 850 });
       await page.evaluate(() => document.fonts.ready);
