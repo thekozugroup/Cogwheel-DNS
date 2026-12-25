@@ -108,7 +108,7 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      # The pure modules in src/lib under Node's own runner: no package added.
+      # Exercise pure logic with Node's test runner.
       - name: Unit tests
         run: npm test
 
@@ -116,6 +116,11 @@ jobs:
       # so this one step covers both typecheck and bundle.
       - name: Typecheck and build
         run: npm run build
+
+      - name: Check dashboard workflows and accessibility
+        run: |
+          npx playwright install --with-deps --only-shell chromium
+          npm run test:browser
 
       # The appliance is a Raspberry Pi serving this bundle to phones on a
       # home network. Printing the size every run makes a regression visible
