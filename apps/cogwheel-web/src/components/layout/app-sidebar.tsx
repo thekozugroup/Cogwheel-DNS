@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from "react-router-dom";
-import { PRIMARY_NAV, shortcutHint, type NavItem } from "@/lib/nav";
+import { PRIMARY_NAV, navItemForPath, shortcutHint, type NavItem } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import {
   Sidebar,
@@ -27,7 +27,7 @@ import { useProtectionSummary } from "@/components/layout/protection-state";
 
 function NavRow({ item, onNavigate }: { item: NavItem; onNavigate: () => void }) {
   const location = useLocation();
-  const active = item.to === "/" ? location.pathname === "/" : location.pathname.startsWith(item.to);
+  const active = navItemForPath(location.pathname)?.to === item.to;
   const hint = shortcutHint(item);
 
   return (

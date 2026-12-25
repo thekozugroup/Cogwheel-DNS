@@ -3,7 +3,7 @@ import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { RotateCwIcon, WifiOffIcon } from "lucide-react";
 import { useCogwheelActions, useCogwheelStatus, useLastUpdatedAt, useSnapshot } from "@/data/context";
 import { emptyOverview } from "@/lib/constants";
-import { PRIMARY_NAV, isScreenShortcut } from "@/lib/nav";
+import { PRIMARY_NAV, isScreenShortcut, navItemForPath } from "@/lib/nav";
 import { formatClock } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -151,7 +151,7 @@ export function AppLayout() {
   // <main>, not the document, so the browser will not do it for us.
   React.useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 });
-    const route = PRIMARY_NAV.find((item) => item.to === location.pathname);
+    const route = navItemForPath(location.pathname);
     document.title = route ? `${route.label} · Cogwheel DNS` : "Cogwheel DNS";
   }, [location.pathname]);
 
@@ -182,9 +182,8 @@ export function AppLayout() {
       <SidebarInset>
         <TopBar />
 
-        {/* tabIndex -1: focusable by the skip link, not a Tab stop. No ring: it
-            is the whole page, and the next Tab lands on its first control. */}
-        <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-none" id="main" ref={mainRef} tabIndex={-1}>
+        {/* Keep the page scrollable by keyboard even before it has controls. */}
+        <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:-outline-offset-2" id="main" ref={mainRef} tabIndex={0}>
           <Outlet />
         </main>
       </SidebarInset>

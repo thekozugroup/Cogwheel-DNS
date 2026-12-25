@@ -17,6 +17,11 @@ export const PRIMARY_NAV: NavItem[] = [
   { to: "/settings", label: "Settings", digit: "5", icon: SettingsIcon },
 ];
 
+export function navItemForPath(pathname: string): NavItem | undefined {
+  const path = pathname.replace(/\/+$/, "").toLowerCase() || "/";
+  return PRIMARY_NAV.find((item) => item.to === path);
+}
+
 /**
  * Whether this is an Apple platform, where the command key exists.
  *

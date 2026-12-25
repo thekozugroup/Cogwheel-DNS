@@ -1,8 +1,9 @@
 import React from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AppLayout } from "@/components/layout/app-layout";
-import { PageShell } from "@/components/app/page";
+import { PageHeader, PageShell } from "@/components/app/page";
 import { LoadingSkeleton } from "@/components/app/states";
+import { navItemForPath } from "@/lib/nav";
 import { OverviewScreen } from "@/routes/overview";
 
 /**
@@ -24,8 +25,11 @@ const SettingsScreen = React.lazy(() =>
 );
 
 function ScreenFallback() {
+  const { pathname } = useLocation();
+  const title = navItemForPath(pathname)?.label ?? "Loading page";
   return (
     <PageShell>
+      <PageHeader showReload={false} title={title} />
       <LoadingSkeleton rows={3} variant="cards" />
       <LoadingSkeleton className="mt-8" rows={5} variant="table" />
     </PageShell>
