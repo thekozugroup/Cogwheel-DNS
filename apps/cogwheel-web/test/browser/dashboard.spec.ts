@@ -235,6 +235,25 @@ test("Activity shows a linked IP without a device name and lets the user clear i
   expect(new URL((await refreshed).url()).searchParams.get("blocked")).toBe("true");
 });
 
+test("Activity keeps the full IPv6 filter readable on a small phone with enlarged text", async ({ page, appliance }) => {
+  const ip = "2001:db8:2f0b:2890:dcbb:ba78:3210:8001";
+  appliance.data.queries.rows = [];
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto(origin + "/activity?client=" + encodeURIComponent(ip));
+  const device = page.getByRole("combobox", { name: "Device" });
+  await expect(device).toHaveValue(ip);
+  const address = page.locator("main p").filter({ hasText: ip });
+  await expect(address).toHaveText(ip);
+  for (const scale of [100, 200]) {
+    await page.evaluate((value) => document.documentElement.style.setProperty("font-size", value + "%", "important"), scale);
+    await address.scrollIntoViewIfNeeded();
+    await expect(address).toBeInViewport({ ratio: 1 });
+    expect(await address.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+  }
+  await device.selectOption("all");
+  await expect(address).toHaveCount(0);
+});
+
 test("Activity drops unrelated results and their cursor when a new filter fails", async ({ page, appliance }) => {
   const history = appliance.data.queries;
   history.next_before = history.rows.at(-1)!.id;
