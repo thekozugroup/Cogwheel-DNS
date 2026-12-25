@@ -129,25 +129,22 @@ async fn top_domains(state: &ServerState, now: i64) -> Result<TopDomains, crate:
 
 /// The addresses to type into a router's DNS field.
 ///
-/// Configured targets win: an installer that knows the appliance's reserved address has better
-/// information than this process does. Otherwise the host is asked, which is the one shell-out
-/// left in the server — enumerating interfaces properly needs a netlink parser, and `hostname -I`
-/// is present on every image this ships on and prints exactly the list a person would copy.
+/// Configured targets win because an installer may know the forwarded address. A specific UDP
+/// bind listens only on that address. Only wildcard binds need discovery via `hostname -I`.
 async fn connect_targets(state: &ServerState) -> Vec<String> {
     if !state.config.advertised_dns_targets.is_empty() {
         return state.config.advertised_dns_targets.clone();
+    }
+    let bound = state.config.dns_udp_bind_addr.ip();
+    if !bound.is_unspecified() {
+        return vec![bound.to_string()];
     }
     if let Some(memoized) = state.connect_targets.get() {
         return memoized;
     }
     let mut targets = host_addresses().await;
     if targets.is_empty() {
-        let bound = state.config.dns_udp_bind_addr.ip();
-        targets.push(if bound.is_unspecified() {
-            "127.0.0.1".to_owned()
-        } else {
-            bound.to_string()
-        });
+        targets.push(Ipv4Addr::LOCALHOST.to_string());
     }
     state.connect_targets.set(targets.clone());
     targets
