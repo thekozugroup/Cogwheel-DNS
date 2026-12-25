@@ -120,10 +120,11 @@ export function holdsFocus(element: Element): boolean {
 
 /** Whether the newest row has been scrolled out of sight, i.e. someone is reading further down. */
 export function scrolledIntoList(region: HTMLElement, main: HTMLElement): boolean {
-  const scroller = region.querySelector<HTMLElement>('[data-slot="table-wrapper"]');
-  if (scroller && scroller.scrollTop > 8) return true;
   const newest = region.querySelector<HTMLElement>("[data-row-actions]");
   if (!newest) return false;
+  // Walk the newest row's ancestors to find the desktop scroll container.
+  const scroller = newest.closest<HTMLElement>('[data-slot="table-wrapper"]');
+  if (scroller && scroller.scrollTop > 8) return true;
   // The top bar sits outside the scrollable main element.
   return newest.getBoundingClientRect().bottom < main.getBoundingClientRect().top;
 }

@@ -1,10 +1,13 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test as base, type Page } from "@playwright/test";
+import type { ServerResponse } from "node:http";
 import { preview, type PreviewServer } from "vite";
+import type { StreamQueryEvent } from "@/lib/api";
 import { household, now } from "./household";
 
 let server: PreviewServer;
 let origin: string;
+const activityStreams = new Set<ServerResponse>();
 
 type Appliance = {
   data: typeof household;
@@ -54,6 +57,8 @@ test.beforeAll(async () => {
         middlewares.use("/api/v1/events/stream", (_request, response) => {
           response.writeHead(200, { "Content-Type": "text/event-stream" });
           response.write(": connected\n\n");
+          activityStreams.add(response);
+          response.once("close", () => activityStreams.delete(response));
         });
       },
     }],
@@ -211,6 +216,48 @@ test("Activity reads a deep link immediately and coalesces typed searches", asyn
   expect(searches).toEqual(["doubleclick"]);
   await page.clock.runFor(200);
   await expect.poll(() => searches).toEqual(["doubleclick", "mail"]);
+});
+
+test("Activity holds a new query while the phone log is scrolled away from the first row", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 });
+  await page.goto(origin + "/activity");
+  const main = page.getByRole("main");
+  const live = main.getByRole("switch", { name: "Live", exact: true });
+  const newest = main.locator("[data-row-actions]").first();
+  await expect(newest).toBeInViewport();
+  await expect(live).toHaveAccessibleDescription(/^connected$/i);
+
+  await main.evaluate((element) => { element.scrollTop = element.clientHeight; });
+  await expect(newest).not.toBeInViewport();
+  await expect(live).toHaveAccessibleDescription(/^holding\b/i);
+
+  const query: StreamQueryEvent = {
+    ts: now + 1, client: "192.168.1.42", deviceName: null, domain: "held-query.example.net",
+    qtype: 1, blocked: false, reason: "no_match", list: null,
+  };
+  for (const stream of activityStreams) stream.write(`event: query\ndata: ${JSON.stringify(query)}\n\n`);
+  const showNew = main.getByRole("button", { name: "Show 1 new", exact: true });
+  const incoming = main.getByRole("button", { name: `Actions for ${query.domain}`, exact: true });
+  await expect(showNew).toBeVisible();
+  await expect(incoming).toHaveCount(0);
+
+  await main.evaluate((element) => { element.scrollTop = 0; });
+  await expect(live).toHaveAccessibleDescription(/^connected$/i);
+  await expect(showNew).toHaveCount(0);
+  await expect(newest.getByRole("button")).toHaveAccessibleName(`Actions for ${query.domain}`);
+});
+
+test("Activity holds only beyond eight pixels of desktop table scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(origin + "/activity");
+  const live = page.getByRole("switch", { name: "Live", exact: true });
+  const table = page.locator('[data-slot="table-wrapper"]');
+  await expect(live).toHaveAccessibleDescription(/^connected$/i);
+
+  await table.evaluate((element) => { element.scrollTop = 9; });
+  await expect(live).toHaveAccessibleDescription(/^holding\b/i);
+  await table.evaluate((element) => { element.scrollTop = 8; });
+  await expect(live).toHaveAccessibleDescription(/^connected$/i);
 });
 
 test("list controls wrap below the name at 320px with doubled text", async ({ page }) => {

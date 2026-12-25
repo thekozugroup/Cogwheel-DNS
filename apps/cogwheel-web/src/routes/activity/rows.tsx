@@ -35,28 +35,20 @@ export const LiveLine = React.memo(function LiveLine({
   onToggle: (on: boolean) => void;
   onShowNew: (event: React.MouseEvent<HTMLButtonElement>) => void;
 }) {
-  const labelId = React.useId();
   const statusId = React.useId();
   return (
     <div className="@container/live mb-2">
       <div className="grid min-h-12 min-w-0 items-center gap-x-[8px] gap-y-[4px] rounded-2xl bg-muted px-[12px] py-[4px] @min-[12rem]/live:grid-cols-[auto_minmax(0,1fr)] @min-[23rem]/live:grid-cols-[auto_minmax(0,1fr)_auto]">
-        <span className="flex items-center gap-[8px]" data-live-control>
-          <Switch
-            aria-describedby={statusId}
-            aria-labelledby={labelId}
-            checked={live}
-            onCheckedChange={(details) => onToggle(details.checked)}
-          />
-          <span className="font-medium text-foreground text-sm" id={labelId}>
-            Live
-          </span>
-        </span>
+        <LiveSwitch live={live} onToggle={onToggle} statusId={statusId} />
         <span
-          className={cn("min-w-0 wrap-anywhere text-xs first-letter:uppercase", live ? "text-muted-foreground" : "font-medium text-foreground")}
+          className={cn(
+            "min-w-0 wrap-anywhere text-xs first-letter:uppercase [contain:layout_style]",
+            live ? "text-muted-foreground" : "font-medium text-foreground",
+          )}
           id={statusId}
         >
           {short}
-          {long ? <span className="hidden @min-[32rem]/live:inline">{long}</span> : null}
+          <span className="hidden @min-[32rem]/live:inline">{long}</span>
         </span>
         {held > 0 ? (
           <Button
@@ -73,6 +65,32 @@ export const LiveLine = React.memo(function LiveLine({
         ) : null}
       </div>
     </div>
+  );
+});
+
+// Changes to the status or waiting count leave the switch untouched.
+const LiveSwitch = React.memo(function LiveSwitch({
+  live,
+  onToggle,
+  statusId,
+}: {
+  live: boolean;
+  onToggle: (on: boolean) => void;
+  statusId: string;
+}) {
+  const labelId = React.useId();
+  return (
+    <span className="flex items-center gap-[8px]" data-live-control>
+      <Switch
+        aria-describedby={statusId}
+        aria-labelledby={labelId}
+        checked={live}
+        onCheckedChange={(details) => onToggle(details.checked)}
+      />
+      <span className="font-medium text-foreground text-sm" id={labelId}>
+        Live
+      </span>
+    </span>
   );
 });
 

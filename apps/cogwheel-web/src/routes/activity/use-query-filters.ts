@@ -15,18 +15,14 @@ export function useQueryFilters() {
   const [search, setSearch] = React.useState(() => params.get("q") ?? "");
   const query = search.trim() || undefined;
   React.useEffect(() => {
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        const set = (key: string, value: string | null) => (value ? next.set(key, value) : next.delete(key));
-        set("q", query ?? null);
-        set("verdict", verdict === "all" ? null : verdict);
-        set("client", device === "all" ? null : device);
-        return next.toString() === current.toString() ? current : next;
-      },
-      { replace: true },
-    );
-  }, [device, query, setParams, verdict]);
+    const next = new URLSearchParams(params);
+    const set = (key: string, value: string | null) => (value ? next.set(key, value) : next.delete(key));
+    set("q", query ?? null);
+    set("verdict", verdict === "all" ? null : verdict);
+    set("client", device === "all" ? null : device);
+    // Even replacing the URL with itself triggers a router navigation.
+    if (next.toString() !== params.toString()) setParams(next, { replace: true });
+  }, [device, params, query, setParams, verdict]);
 
   const filters = React.useMemo<Filters>(
     () => ({
