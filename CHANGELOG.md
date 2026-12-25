@@ -12,7 +12,31 @@ Removed; this first one does not, because there is nothing to have changed from.
 
 ## [Unreleased]
 
-No changes yet.
+**Database schema remains v2.** Existing DNS configuration, policy precedence
+and storage formats stay the same.
+
+### Changed
+
+- Overview pairs blocked queries with an hourly chart. DNS addresses and setup
+  instructions stay available after the first device connects.
+- All five screens share an inset sidebar, frosted surfaces and responsive
+  controls. The dashboard follows system appearance even with the phone menu
+  closed and supports reduced transparency and forced colors.
+- Installation guides walk through one-device verification and safe rollback.
+  The [documentation index](docs/README.md) groups tasks by audience.
+
+### Fixed
+
+- A partial outage identifies affected data and retries failed requests. Cached
+  counts no longer imply that current filtering has been verified.
+- A pause confirmation closes when the current protection status becomes
+  unavailable. Empty rankings no longer imply that someone cleared the log.
+- Undo runs once. Quick actions from Overview and Activity restore the previous
+  rule when one existed and check for subsequent edits before undoing.
+- Overview respects the configured DNS listener when no address is advertised.
+  A loopback-only development instance explains how to test a local lookup.
+- Updated web and Rust dependencies to address security advisories, including
+  an upgrade of the bundled SQLite library to 3.54.1.
 
 ## [0.1.0] — 2026-10-16
 
