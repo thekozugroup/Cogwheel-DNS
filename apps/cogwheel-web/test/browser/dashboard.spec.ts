@@ -534,6 +534,24 @@ for (const [path, name, expected] of [
     await expect(loading).toHaveCount(0);
   });
 
+  test(path + " keeps scrolling inside the dashboard at double text size", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    const filter = path === "/activity" ? "?q=doubleclick&client=2001:db8:2f0b:2890:dcbb:ba78:3210:8001&verdict=blocked" : "";
+    await page.goto(origin + path + filter);
+    await page.addStyleTag({ content: "html { font-size: 200% }" });
+    await expect(page.getByText(expected, { exact: true }).first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    // Pressing End before tabbing used to move the entire app off screen.
+    await page.keyboard.press("End");
+    const main = page.getByRole("main");
+    await expect(main).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(568);
+    await main.focus();
+    await page.keyboard.press("PageDown");
+    await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
   test(path + " renders without page overflow or automated WCAG violations", async ({ page }) => {
     await page.goto(origin + path);
     await expect(page.getByText(expected, { exact: true }).first()).toBeVisible();
@@ -542,6 +560,7 @@ for (const [path, name, expected] of [
       await page.setViewportSize({ width, height: 850 });
       await page.evaluate(() => document.fonts.ready);
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(850);
     }
   });
 }

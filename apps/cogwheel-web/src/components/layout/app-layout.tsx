@@ -182,8 +182,9 @@ export function AppLayout() {
       <SidebarInset>
         <TopBar />
 
-        {/* Keep the page scrollable by keyboard even before it has controls. */}
-        <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:-outline-offset-2" id="main" ref={mainRef} tabIndex={0}>
+        {/* Keep the page keyboard-scrollable. Positioning main keeps absolute
+            screen-reader text inside its scroll area so the document stays put. */}
+        <main className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:-outline-offset-2" id="main" ref={mainRef} tabIndex={0}>
           <Outlet />
         </main>
       </SidebarInset>
