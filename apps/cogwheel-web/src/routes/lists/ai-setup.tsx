@@ -334,13 +334,13 @@ export function AiSetupForm({
   return (
     <form
       aria-labelledby={headingId}
-      className="max-w-xl scroll-mt-6 space-y-6 rounded-sm"
+      className="max-w-xl scroll-mt-6 space-y-4 rounded-xl"
       noValidate
       onSubmit={submit}
       ref={formRef}
       tabIndex={-1}
     >
-      <h3 className="font-medium text-foreground text-sm" id={headingId}>
+      <h3 className="font-semibold text-foreground text-base" id={headingId}>
         {mode === "first" ? "Set up" : "Change set-up"}
       </h3>
 
@@ -348,7 +348,7 @@ export function AiSetupForm({
         <div className="flex flex-col gap-2">
           <GroupLabel id={`${headingId}-key`}>OpenRouter key</GroupLabel>
           <p className="text-foreground text-sm">
-            Key · Set by <span className="font-mono">COGWHEEL_AI__OPENROUTER_API_KEY</span>
+            Key · Set by <span className="wrap-anywhere font-mono">COGWHEEL_AI__OPENROUTER_API_KEY</span>
           </p>
         </div>
       ) : keyLine && !replacing ? (
@@ -359,7 +359,7 @@ export function AiSetupForm({
               {keyLine.warn ? <Status size="sm" variant="warning" /> : null}
               {keyLine.text}
             </p>
-            <span className="flex gap-2">
+            <span className="flex flex-wrap gap-2">
               <Button onClick={() => setReplacing(true)} variant="outline">
                 Replace
               </Button>

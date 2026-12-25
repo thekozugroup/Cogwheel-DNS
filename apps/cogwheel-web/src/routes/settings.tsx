@@ -36,14 +36,15 @@ export function SettingsScreen() {
   // One field, not the whole snapshot: the overview moves every five seconds
   // under traffic, and nothing on this page reads it.
   const settings = useSnapshot("settings");
-  const { phase, error } = useCogwheelStatus();
+  const { phase, failures } = useCogwheelStatus();
+  const error = failures.settings;
   const { mutate, reload } = useCogwheelActions();
   const [clearing, setClearing] = React.useState(false);
 
   return (
     <PageShell>
       <PageHeader
-        description="How this appliance is configured. Change these in the environment, then restart."
+        description="Check the running configuration and find the environment variables that control it."
         title="Settings"
       />
 
@@ -105,21 +106,14 @@ function Loaded({ settings, onClear }: { settings: Settings; onClear: () => void
   const cleartext = settings.upstreams.some((upstream) => !upstream.encrypted);
 
   return (
-    <PageSections>
+    <PageSections className="@container/settings">
       <ConfigCard
         footer={
-          // The file the reader actually has, named correctly. This said
-          // cogwheel.env for the installer, which is the file
-          // scripts/install.sh migrates AWAY from -- editing it would have
-          // been a silent no-op on every Docker install. cogwheel.env is the
-          // native systemd install's file and nothing else's.
-          // `min-w-0` because the footer is a flex row: without it the sentence
-          // could not be narrower than /etc/cogwheel/cogwheel.env, which at
-          // 200% text is wider than a phone's card.
+          // Compose must recreate a container to pick up its new environment.
           <p className={cn(MEASURE, "min-w-0 wrap-break-word text-muted-foreground text-sm")}>
-            Set via <Mono>COGWHEEL_*</Mono> in <Mono>/etc/cogwheel/.env</Mono> — the installer and
-            Compose both read it — or <Mono>/etc/cogwheel/cogwheel.env</Mono> for a native systemd
-            install. Restart afterwards.
+            For Docker Compose, edit the project’s <Mono>.env</Mono> file
+            {" "}(the installer uses <Mono>/etc/cogwheel/.env</Mono>) and run <Mono>docker compose up -d</Mono> there.
+            {" "}For systemd, edit <Mono>/etc/cogwheel/cogwheel.env</Mono> and restart the Cogwheel service.
           </p>
         }
         notice={
@@ -146,7 +140,7 @@ function Loaded({ settings, onClear }: { settings: Settings; onClear: () => void
               {settings.upstreams.map((upstream) => (
                 // Pills on the value edge, so a second upstream's lines up
                 // under the first's however long either address is.
-                <li className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:justify-end" key={upstream.spec}>
+                <li className="flex flex-wrap items-center gap-x-2 gap-y-1 @min-[27rem]/card:justify-end" key={upstream.spec}>
                   <Mono>{upstream.spec}</Mono>
                   {/* One status grammar for the whole product. This was the
                       only chromatic Badge left, saying the same kind of
@@ -189,48 +183,50 @@ function Loaded({ settings, onClear }: { settings: Settings; onClear: () => void
         </Row>
       </ConfigCard>
 
-      <ConfigCard
-        actions={
-          <Button onClick={onClear} variant="destructive">
-            <Trash2Icon aria-hidden />
-            Clear log
-          </Button>
-        }
-        title="Activity log"
-      >
-        <Row env="COGWHEEL_RETENTION__HISTORY_DAYS" label="Logging">
-          {days > 0 ? (
-            <>
-              on · <span className="tabular">{pluralize(days, "day")}</span>
-            </>
-          ) : (
-            "off (0)"
-          )}
-        </Row>
-        <Row env="COGWHEEL_RETENTION__QUERY_LOG_MAX_ROWS" label="Row cap">
-          <span className="tabular">{formatCount(settings.retention.max_rows)}</span>
-        </Row>
-        <Row env="COGWHEEL_RETENTION__PRUNE_INTERVAL_SECS" label="Pruned">
-          {formatInterval(settings.retention.prune_interval_secs)}
-        </Row>
-        <Row env="COGWHEEL_STORAGE__DATABASE_URL" label="Database">
-          {settings.db_path ? (
-            <>
-              <Mono>{settings.db_path}</Mono>{" "}
-              <span className="tabular whitespace-nowrap text-muted-foreground">
-                ({formatBytes(settings.db_size_bytes)})
-              </span>
-            </>
-          ) : (
-            <NotReported />
-          )}
-        </Row>
-        <Row label="Cached list bodies" note="A lists/ directory beside the database.">
-          <Address value={settings.lists_dir} />
-        </Row>
-      </ConfigCard>
+      <div className="grid min-w-0 items-start gap-gutter @min-[61rem]/settings:grid-cols-2">
+        <ConfigCard
+          actions={
+            <Button onClick={onClear} variant="destructive">
+              <Trash2Icon aria-hidden />
+              Clear log
+            </Button>
+          }
+          title="Activity log"
+        >
+          <Row env="COGWHEEL_RETENTION__HISTORY_DAYS" label="Logging">
+            {days > 0 ? (
+              <>
+                On · <span className="tabular">{pluralize(days, "day")}</span>
+              </>
+            ) : (
+              "Off (0)"
+            )}
+          </Row>
+          <Row env="COGWHEEL_RETENTION__QUERY_LOG_MAX_ROWS" label="Row cap">
+            <span className="tabular">{formatCount(settings.retention.max_rows)}</span>
+          </Row>
+          <Row env="COGWHEEL_RETENTION__PRUNE_INTERVAL_SECS" label="Pruned">
+            {formatInterval(settings.retention.prune_interval_secs)}
+          </Row>
+          <Row env="COGWHEEL_STORAGE__DATABASE_URL" label="Database">
+            {settings.db_path ? (
+              <>
+                <Mono>{settings.db_path}</Mono>{" "}
+                <span className="tabular whitespace-nowrap text-muted-foreground">
+                  ({formatBytes(settings.db_size_bytes)})
+                </span>
+              </>
+            ) : (
+              <NotReported />
+            )}
+          </Row>
+          <Row label="Cached list bodies" note="A lists/ directory beside the database.">
+            <Address value={settings.lists_dir} />
+          </Row>
+        </ConfigCard>
 
-      <AiReviewCard settings={settings} />
+        <AiReviewCard settings={settings} />
+      </div>
 
       {/* The fourth disclosure sits where the other three do, at the end of its
           card's title row. It used to sit under the paragraph at the start
@@ -259,12 +255,12 @@ function Loaded({ settings, onClear }: { settings: Settings; onClear: () => void
             the same role as every address on the page: 14px mono, in the
             foreground, because reading one exactly is the reason to open it. */}
         <ul
-          className="mt-4 grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-3"
+          className="mt-4 grid gap-1 sm:grid-cols-2 lg:grid-cols-3"
           hidden={!showProtected}
           id={protectedId}
         >
           {settings.protected_suffixes.map((suffix) => (
-            <li className="min-w-0 wrap-anywhere font-mono text-foreground text-sm" key={suffix}>
+            <li className="min-w-0 wrap-anywhere rounded-xl bg-surface px-3 py-2 font-mono text-foreground text-sm" key={suffix}>
               {suffix}
             </li>
           ))}
@@ -406,14 +402,9 @@ function ConfigCard({
   );
 }
 
-/**
- * The rows run the card's full width, so a value ends on the same edge as the
- * card's buttons. They were capped at 45rem, which left every value about
- * 360px short of the button above it at 1440 — two right edges in one card.
- */
 function DetailList({ id, children }: { id?: string; children: React.ReactNode }) {
   return (
-    <dl className="divide-y divide-border" id={id}>
+    <dl className="space-y-1" id={id}>
       {children}
     </dl>
   );
@@ -463,19 +454,11 @@ function Row({
   const showEnv = React.useContext(ShowEnvNames);
 
   return (
-    // Only the value may break mid-token. A database path or a list of upstream
-    // urls is one unbroken word wider than the card, so it needs `wrap-anywhere`;
-    // an env var name is the one string on this page a reader has to retype
-    // exactly, so it gets `wrap-break-word`, which breaks only as a last resort
-    // and, unlike `anywhere`, still reports its full width as min-content. The
-    // label track is floored at that min-content: a value track sized to whatever
-    // the path needed used to starve the label column to nothing, which rendered
-    // `COGWHEEL_STORAGE__DATABASE_URL` one character per line.
-    <div className="grid gap-1 py-3 sm:grid-cols-[minmax(min-content,1fr)_minmax(0,2fr)] sm:gap-6">
+    <div className="grid min-h-11 items-center gap-1 rounded-xl bg-surface px-3 py-2 @min-[27rem]/card:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] @min-[27rem]/card:gap-4">
       <dt className="min-w-0">
         <span className="block font-medium text-foreground text-sm">{label}</span>
         {env && showEnv ? (
-          <span className="block wrap-break-word font-mono text-muted-foreground text-xs">
+          <span className="block wrap-anywhere font-mono text-muted-foreground text-xs">
             {env}
           </span>
         ) : null}
@@ -485,7 +468,7 @@ function Row({
           wrap — a long database path — it takes the whole track and wraps
           left-aligned: right-aligned lines of a path start at a different place
           each time, which is the one thing a path must not do. */}
-      <dd className="min-w-0 text-foreground text-sm sm:flex sm:justify-end">
+      <dd className="min-w-0 text-foreground text-sm @min-[27rem]/card:flex @min-[27rem]/card:justify-end">
         <div className="min-w-0 wrap-anywhere">{children}</div>
       </dd>
     </div>

@@ -278,19 +278,18 @@ export function AiListCard() {
         {watcher}
         <div className="space-y-4">
           <p className={`${MEASURE} text-muted-foreground text-sm`}>
-            When a device opens a website, Cogwheel can send the names that website loaded — the names only, never
-            which device asked — to a decision model on OpenRouter, using your own key. For each name the model picks
-            block, allow, or leave it to your lists. It answers after the page has loaded, never before: a first visit
-            is filtered by your lists alone, and later visits use the answers.
+            Your lists filter the first visit. After the page loads, an OpenRouter model can review the domains it
+            requested. For future visits, the model can block a domain, allow it or leave the decision to your lists.
+            Cogwheel uses your API key and leaves out device identifiers.
           </p>
           <NoticeBanner
             className="[&_p]:max-w-[56ch]"
-            detail="OpenRouter and the company that runs the model see each new name your household's websites load, and which website loaded it. Cogwheel asks OpenRouter only for providers that do not collect or keep it, but it cannot check that they comply. Your OpenRouter account pays for every answer."
+            detail="OpenRouter and the model provider see each new domain and the site that requested it. Cogwheel requests providers that agree to keep no data, but cannot verify compliance. Your OpenRouter account pays for every answer."
             title="Domain names leave your network while this is on"
             tone="warn"
           />
           {form === "first" ? (
-            <div className="border-border border-t pt-6">{setupForm("first")}</div>
+            <div className="rounded-2xl bg-muted p-3 sm:p-4">{setupForm("first")}</div>
           ) : (
             <Button onClick={() => setForm("first")} ref={setupRef} variant="outline">
               Set up AI review
@@ -319,8 +318,8 @@ export function AiListCard() {
   };
 
   const actions = (
-    <span className="flex items-center gap-3" ref={actionsRef}>
-      <span className="flex items-center gap-2">
+    <span className="flex max-w-full flex-wrap items-center gap-2" ref={actionsRef}>
+      <span className="flex items-center gap-2 rounded-xl bg-surface px-3 py-2">
         {/* While "Turn on AI review?" is open the switch shows on: it follows the
             hand that moved it, and Cancel visibly puts it back. */}
         <Switch
@@ -397,9 +396,9 @@ export function AiListCard() {
         ) : null}
       </div>
       <div className="space-y-6">
-        {form === "edit" ? <div className="border-border border-b pb-6">{setupForm("edit")}</div> : null}
+        {form === "edit" ? <div className="rounded-2xl bg-muted p-3 sm:p-4">{setupForm("edit")}</div> : null}
 
-        <p className="text-foreground text-sm">
+        <p className="rounded-xl bg-surface px-3 py-2 text-foreground text-sm">
           Blocking <span className="tabular">{formatCount(verdicts.applied_block)}</span> · allowing{" "}
           <span className="tabular">{formatCount(verdicts.applied_allow)}</span> over your lists ·{" "}
           <span className="tabular">{formatCount(verdicts.ignore)}</span> left to your lists

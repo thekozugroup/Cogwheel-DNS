@@ -45,25 +45,29 @@ function StateWords({ label, paused, remaining }: { label: string; paused: boole
  * Pausing stops filtering for every device on the network, so it is confirmed;
  * resuming is not, because it only puts things back.
  */
-function usePauseConfirm() {
+function usePauseConfirm(available: boolean) {
   const { pause } = useProtectionActions();
   const [pending, setPending] = React.useState<number | null>(null);
 
-  // The description says what happens; the consequence says only what the
-  // description does not. They used to say the same thing twice.
+  // Another tab can pause the appliance, or a poll can fail, while the
+  // dialog is open. Recovery must never revive an old confirmation.
+  React.useEffect(() => {
+    if (!available) setPending(null);
+  }, [available]);
+
   const dialog = (
     <ConfirmDialog
       confirmLabel={`Pause for ${pending ?? 0} minutes`}
       consequence="The pause is stored on the appliance, so restarting it does not end the pause early."
-      description={`Blocking stops for ${pending ?? 0} minutes across the whole network, not just this browser. Every device resolves unfiltered until it expires or you resume.`}
+      description={`All devices will resolve names without filtering for ${pending ?? 0} minutes, or until you resume protection.`}
       tone="warn"
       onConfirm={async () => {
-        if (pending !== null) await pause(pending);
+        if (available && pending !== null) await pause(pending);
       }}
       onOpenChange={(open) => {
         if (!open) setPending(null);
       }}
-      open={pending !== null}
+      open={available && pending !== null}
       title="Pause protection?"
     />
   );
@@ -80,17 +84,17 @@ function usePauseConfirm() {
  * toast says "Protection paused", and so does this.
  */
 export function ProtectionPanel() {
-  const { state, paused, remaining, known, offline, listsEnabled } = useProtectionSummary();
+  const { state, paused, remaining, current, listsEnabled } = useProtectionSummary();
   const { resume } = useProtectionActions();
   const { busy } = useCogwheelStatus();
-  const confirm = usePauseConfirm();
+  const confirm = usePauseConfirm(current && !paused);
   const labelId = React.useId();
 
   if (paused) {
     // The one tinted block in the chrome, because this is the one state that
     // must not be missed: the §2 tint, text in --foreground.
     return (
-      <div className="flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning/10 p-2">
+      <div className="flex flex-col gap-3 rounded-2xl bg-warning/15 p-[14px]">
         <p className="flex items-center gap-2 font-medium text-foreground text-sm">
           <Status size="sm" variant="warning" />
           <span>
@@ -112,30 +116,30 @@ export function ProtectionPanel() {
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      <p className="flex items-center gap-2 text-sm">
+    <div className="flex flex-col gap-4 rounded-[20px] bg-muted p-[14px]">
+      <p className="flex flex-wrap items-center gap-2 text-sm">
         <Status size="sm" variant={TONE_VARIANT[state.tone]} />
-        <span className="font-medium text-foreground">{state.label}</span>
+        <span className="font-medium text-foreground [overflow-wrap:anywhere]">{state.label}</span>
         {/* What the protection is made of, as a qualifier on the same line:
             "Protected" by nothing would be a different sentence. Only once
             the count is known and is not the reason for the state — beside
             "Unreachable" it said "0 lists", which nobody had counted. */}
-        {known && listsEnabled > 0 ? (
+        {current && listsEnabled > 0 ? (
           <span className="tabular ms-auto text-muted-foreground text-xs">{pluralize(listsEnabled, "list")}</span>
         ) : null}
       </p>
 
       {/* Not offered while the appliance is not answering: the pause could
           not be sent, and three buttons that can only fail are not a control. */}
-      {offline ? null : (
+      {!current ? null : (
         <div aria-labelledby={labelId} className="flex flex-col gap-2" role="group">
-          <p className="text-muted-foreground text-xs" id={labelId}>
-            Pause for
+          <p className="flex items-center gap-1.5 text-muted-foreground text-xs" id={labelId}>
+            <PauseIcon aria-hidden className="size-3" /> Pause for
           </p>
-          <div className="flex gap-1">
+          <div className="flex flex-wrap gap-1">
             {PAUSE_OPTIONS.map((minutes) => (
               <Button
-                className="flex-1"
+                className="min-w-0 flex-1 basis-[4em] px-1 text-xs"
                 disabled={busy === "pause-runtime"}
                 key={minutes}
                 onClick={() => confirm.request(minutes)}
@@ -160,13 +164,13 @@ export function ProtectionPanel() {
  * opens the three durations, and each asks first like the panel's buttons.
  */
 export function ProtectionRailButton() {
-  const { state, paused, remaining, offline } = useProtectionSummary();
+  const { state, paused, remaining, current } = useProtectionSummary();
   const { resume } = useProtectionActions();
   const { busy } = useCogwheelStatus();
-  const confirm = usePauseConfirm();
+  const confirm = usePauseConfirm(current && !paused);
 
   // As in the panel: nothing to pause while the appliance is not answering.
-  if (offline) return null;
+  if (!current) return null;
 
   if (paused) {
     return (

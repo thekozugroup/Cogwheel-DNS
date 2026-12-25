@@ -11,12 +11,12 @@ const nativeSelectVariants = tv({
   base: [
     "appearance-none",
     "w-full min-w-0",
-    "ps-2.5 pe-8",
+    "ps-3.5 pe-9",
     // 16px below md, like a text field: iOS zooms the page into any control
     // whose text is smaller than that when it takes focus.
     "select-none text-base md:text-sm",
-    "bg-transparent dark:bg-muted/60",
-    "rounded-lg border border-input shadow-xs/5",
+    "bg-surface",
+    "rounded-lg border-b border-input",
     // Named rather than `transition-colors`, which in Tailwind v4 includes
     // `outline-color` and eased the focus ring in over 150ms.
     "transition-[color,background-color,border-color]",
@@ -29,9 +29,9 @@ const nativeSelectVariants = tv({
   ],
   variants: {
     size: {
-      sm: ["h-7"],
-      md: ["h-8"],
-      lg: ["h-9"],
+      sm: ["h-8"],
+      md: ["h-10"],
+      lg: ["h-11"],
     },
   },
   defaultVariants: {

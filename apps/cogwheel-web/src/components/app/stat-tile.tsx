@@ -1,33 +1,33 @@
 import type React from "react";
-import { cn } from "@/lib/utils";
+import { ArrowUpRightIcon } from "lucide-react";
+import { Link } from "react-router-dom";
 
-/**
- * One number with its label and a line or two of context. The tile's inset is
- * the gutter, the same as every card's: at 16px the tiles' text started 8px
- * left of the card under them, two left edges down one column.
- */
+/** The whole summary is a link. The arrow is decorative, so it never adds
+ * a second focus stop or a nested button to a tile. */
 export function StatTile({
-  label,
-  value,
-  delta,
-  hint,
-  className,
+  icon: Icon,
+  title,
+  detail,
+  to,
 }: {
-  label: string;
-  value: React.ReactNode;
-  /** Nodes are allowed so a tile can link onward without a second row. */
-  delta?: React.ReactNode;
-  hint?: React.ReactNode;
-  className?: string;
+  icon: React.ElementType;
+  title: React.ReactNode;
+  detail: React.ReactNode;
+  to: string;
 }) {
   return (
-    <div className={cn("flex flex-col rounded-xl border border-border bg-card p-gutter", className)}>
-      {/* Sentence case, normal tracking. These labels were the only uppercase
-          letter-spaced text in the product. */}
-      <p className="font-medium text-muted-foreground text-xs">{label}</p>
-      <p className="display-tight tabular mt-2 font-semibold text-2xl text-foreground">{value}</p>
-      {delta ? <p className="tabular mt-1 text-muted-foreground text-sm">{delta}</p> : null}
-      {hint ? <p className="mt-1 text-muted-foreground text-sm">{hint}</p> : null}
-    </div>
+    <Link
+      className="group flex min-w-0 items-center gap-3 rounded-3xl bg-card p-gutter transition-colors hover:bg-surface"
+      to={to}
+    >
+      <span className="flex size-[44px] shrink-0 items-center justify-center rounded-full bg-surface @max-[14rem]/page:hidden">
+        <Icon aria-hidden className="size-5 stroke-[1.7]" />
+      </span>
+      <span className="tabular min-w-0 [overflow-wrap:anywhere]">
+        <span className="block text-base font-medium tracking-tight">{title}</span>
+        <span className="block text-[0.8125rem] text-muted-foreground">{detail}</span>
+      </span>
+      <ArrowUpRightIcon aria-hidden className="ms-auto size-[18px] shrink-0 text-muted-foreground group-hover:text-foreground" />
+    </Link>
   );
 }

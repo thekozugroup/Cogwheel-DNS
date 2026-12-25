@@ -43,7 +43,7 @@ export type SnapshotStore = {
   subscribe: (listener: () => void) => () => void;
 };
 
-/** When the last successful poll landed, in ms; a store so that reading it is opt-in. */
+/** Last successful update in ms, scoped to the affected fields during an outage. */
 export type FreshnessStore = {
   get: () => number | null;
   subscribe: (listener: () => void) => () => void;
@@ -62,9 +62,11 @@ export type CogwheelActions = {
 /** Changes only on transitions: first load, an outage starting or ending, a mutation. */
 export type CogwheelStatus = {
   phase: LoadPhase;
-  /** Set when the most recent attempt failed; on-screen data may be last-known. */
+  /** A failed field stays here until that same field loads successfully. */
+  failures: Partial<Record<keyof ControlPlaneSnapshot, string>>;
+  /** The first unresolved failure, for the shared banner. */
   error: string | null;
-  /** True when at least one field on screen is older than the last poll attempt. */
+  /** True for an unverified cache or any unresolved failure. */
   stale: boolean;
   busy: string | null;
   /** False until the first successful answer; "Unreachable" means never, not once. */
@@ -93,9 +95,9 @@ export function useCogwheelStatus(): CogwheelStatus {
 }
 
 /**
- * When the last successful poll landed, in ms. Moves every five seconds, so
- * only the component that prints it should read it; nothing else — not even
- * the provider — re-renders when it moves.
+ * Last update in ms. During an outage, the oldest last success among failed
+ * fields, or null if any of those fields has never loaded in this session.
+ * Only the component printing the timestamp subscribes to this clock.
  */
 export function useLastUpdatedAt(): number | null {
   const { freshness } = required(useContext(CogwheelActionsContext), "useLastUpdatedAt");

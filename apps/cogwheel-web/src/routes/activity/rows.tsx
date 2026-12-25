@@ -7,16 +7,18 @@ import { useSnapshot } from "@/data/context";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Status } from "@/components/ui/status";
+import { DomainName } from "@/components/app/domain-name";
+import { IpAddress } from "@/components/app/ip-address";
 import { NarrowRow } from "@/components/app/data-table";
 import { RowMenu } from "@/components/app/row-menu";
 import { StatusPill } from "@/components/app/status-indicator";
 import type { Row, RowAction } from "./model";
 
 /**
- * The switch, what the stream is doing, and "Show N new". A fixed height
- * whatever it says, so "Show 12 new" arriving never moves the rows under the
- * pointer it is holding them for. Memoised: the feed renders with every batch
- * of rows, and this changes only when its words do.
+ * The switch, what the stream is doing, and "Show N new". Keep the status
+ * and action on separate lines where they cannot both fit beside the switch.
+ * Memoised: the feed renders with every batch of rows, and this changes only
+ * when its words do.
  */
 export const LiveLine = React.memo(function LiveLine({
   live,
@@ -36,34 +38,40 @@ export const LiveLine = React.memo(function LiveLine({
   const labelId = React.useId();
   const statusId = React.useId();
   return (
-    <div className="mb-2 flex h-8 min-w-0 items-center gap-3 pointer-coarse:h-11">
-      <span className="flex shrink-0 items-center gap-2" data-live-control>
-        <Switch
-          aria-describedby={statusId}
-          aria-labelledby={labelId}
-          checked={live}
-          onCheckedChange={(details) => onToggle(details.checked)}
-        />
-        <span className="font-medium text-foreground text-sm" id={labelId}>
-          Live
-        </span>
-      </span>
-      <span
-        className={cn("min-w-0 truncate text-xs", live ? "text-muted-foreground" : "font-medium text-foreground")}
-        id={statusId}
-      >
-        {short}
-        {long ? <span className="max-sm:hidden">{long}</span> : null}
-      </span>
-      {held > 0 ? (
-        <Button className="ms-auto shrink-0" onClick={onShowNew} size="sm" variant="outline">
-          <ArrowUpIcon aria-hidden />
-          {/* One text run: the button spaces its children apart. */}
-          <span>
-            Show <span className="tabular">{formatCount(held)}</span> new
+    <div className="@container/live mb-2">
+      <div className="grid min-h-12 min-w-0 items-center gap-x-[8px] gap-y-[4px] rounded-2xl bg-muted px-[12px] py-[4px] @min-[12rem]/live:grid-cols-[auto_minmax(0,1fr)] @min-[23rem]/live:grid-cols-[auto_minmax(0,1fr)_auto]">
+        <span className="flex items-center gap-[8px]" data-live-control>
+          <Switch
+            aria-describedby={statusId}
+            aria-labelledby={labelId}
+            checked={live}
+            onCheckedChange={(details) => onToggle(details.checked)}
+          />
+          <span className="font-medium text-foreground text-sm" id={labelId}>
+            Live
           </span>
-        </Button>
-      ) : null}
+        </span>
+        <span
+          className={cn("min-w-0 wrap-anywhere text-xs first-letter:uppercase", live ? "text-muted-foreground" : "font-medium text-foreground")}
+          id={statusId}
+        >
+          {short}
+          {long ? <span className="hidden @min-[32rem]/live:inline">{long}</span> : null}
+        </span>
+        {held > 0 ? (
+          <Button
+            className="col-span-full justify-self-start @max-[12rem]/live:px-[12px] @max-[12rem]/live:text-xs @min-[23rem]/live:col-span-1 @min-[23rem]/live:justify-self-end"
+            onClick={onShowNew}
+            size="sm"
+            variant="outline"
+          >
+            <ArrowUpIcon aria-hidden className="hidden @min-[23rem]/live:block" />
+            <span>
+              Show <span className="tabular">{formatCount(held)}</span> new
+            </span>
+          </Button>
+        ) : null}
+      </div>
     </div>
   );
 });
@@ -91,17 +99,15 @@ export const TimeCell = React.memo(function TimeCell({ ts }: { ts: number }) {
 
 export const DomainCell = React.memo(function DomainCell({ domain }: { domain: string }) {
   return (
-    <span className="font-mono text-sm" title={domain}>
-      {domain}
-    </span>
+    <span className="wrap-anywhere font-mono text-sm"><DomainName name={domain} /></span>
   );
 });
 
 export const DeviceCell = React.memo(function DeviceCell({ name, client }: { name: string | null; client: string }) {
-  if (name) return <>{name}</>;
+  if (name) return <span className="wrap-anywhere">{name}</span>;
   return (
-    <span className="flex items-center gap-2">
-      <span className="font-mono text-sm">{client}</span>
+    <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+      <span className="min-w-0 wrap-anywhere font-mono text-sm"><IpAddress value={client} /></span>
       <span className="text-muted-foreground text-xs">unnamed</span>
     </span>
   );
@@ -191,30 +197,29 @@ export const NarrowQueryRow = React.memo(function NarrowQueryRow({
   onAction: RowAction;
 }) {
   const reason = reasonLabel(row.reason, row.list);
-  const device = row.device_name ?? `${row.client} (unnamed)`;
   return (
     <NarrowRow
       actions={<RowActions deviceName={deviceName} onAction={onAction} row={row} />}
       detail={
-        <span className="@container block">
-          <span className="flex flex-col gap-0.5 @xs:flex-row @xs:items-baseline @xs:gap-3">
-            <span className="min-w-0 truncate @xs:flex-1">
-              <span className={row.blocked ? "font-medium text-foreground" : undefined}>
-                {row.blocked ? "Blocked" : "Allowed"}
-              </span>
-              {reason ? ` · ${reason}` : ""}
-              <span className="@max-xs:hidden"> · {device}</span>
+        <div className="flex min-w-0 flex-col gap-x-3 gap-y-1 @min-[31rem]/query-log:flex-row @min-[31rem]/query-log:items-baseline">
+          <span className="inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1">
+            {row.blocked ? <Status size="sm" variant="destructive" /> : null}
+            <span className={row.blocked ? "font-medium text-foreground" : undefined}>
+              {row.blocked ? "Blocked" : "Allowed"}
             </span>
-            <span className="flex min-w-0 items-baseline gap-3 @xs:shrink-0">
-              <span className="min-w-0 flex-1 truncate @xs:hidden">{device}</span>
-              <span className="tabular ms-auto shrink-0">{formatClock(row.ts)}</span>
-            </span>
+            {reason ? <span className="min-w-0 wrap-anywhere">{reason}</span> : null}
           </span>
-        </span>
+          <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+            <span className="min-w-0 wrap-anywhere">
+              {row.device_name ?? <><IpAddress value={row.client} /> (unnamed)</>}
+            </span>
+            <span className="tabular shrink-0">{formatClock(row.ts)}</span>
+          </span>
+        </div>
       }
-      lead={row.blocked ? <Status size="sm" variant="destructive" /> : null}
-      title={row.domain}
+      title={<DomainName name={row.domain} />}
       titleClassName="font-mono"
+      wrapTitle
     />
   );
 });

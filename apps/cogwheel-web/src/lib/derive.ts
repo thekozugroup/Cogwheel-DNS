@@ -32,6 +32,10 @@ export type ProtectionFacts = {
   pausedUntil: number | null;
   /** No answer from the control plane, ever: nothing else can be claimed. */
   offline: boolean;
+  /** A failed overview may leave a previous snapshot on screen. */
+  overviewIssue?: "missing" | "stale";
+  /** Whether device settings and the list catalogue can verify coverage. */
+  detailsKnown?: boolean;
   /**
    * The overview's list totals and 24-hour query count. Absent until the
    * overview has loaded once, and then only the pause and the outage are said.
@@ -54,6 +58,8 @@ export type ProtectionFacts = {
 export function protectionState({
   pausedUntil,
   offline,
+  overviewIssue,
+  detailsKnown = true,
   day,
   upstreamFailing: failing,
   ai,
@@ -63,6 +69,16 @@ export function protectionState({
       tone: "bad",
       label: "Unreachable",
       detail: "The control plane did not answer. Filtering may still be running on the appliance.",
+      paused: false,
+    };
+  }
+  if (overviewIssue) {
+    return {
+      tone: "warn",
+      label: overviewIssue === "stale" ? "Status out of date" : "Status unavailable",
+      detail: overviewIssue === "stale"
+        ? "The last update failed. Cogwheel cannot confirm whether filtering is still active."
+        : "Cogwheel answered, but its current protection status is unavailable.",
       paused: false,
     };
   }
@@ -102,6 +118,14 @@ export function protectionState({
   }
   if (day.queries === 0) {
     return { tone: "idle", label: "Ready", detail: "No device is using Cogwheel yet.", paused: false };
+  }
+  if (!detailsKnown) {
+    return {
+      tone: "warn",
+      label: "Filtering active",
+      detail: "Cogwheel cannot confirm which devices are filtered right now.",
+      paused: false,
+    };
   }
   return { tone: "good", label: "Protected", detail: "Filtering is active.", paused: false };
 }
@@ -544,7 +568,31 @@ export function isIpAddress(value: string): boolean {
   return /^[0-9a-f:.]+$/i.test(candidate) && candidate.split(":").length <= 8;
 }
 
-export const looksIpv6 = (target: string) => target.includes(":") && !target.includes(".");
+/** Advertised targets may include hostnames. A loopback address pasted into
+ * another device's DNS field would point that device back at itself. */
+export function dnsTarget(target: string) {
+  const host = target.trim().toLowerCase();
+  const kind = host.includes(":") ? "IPv6" : isIpAddress(host) ? "IPv4" : "Hostname";
+  let local = host === "localhost" || host === "localhost." || (kind === "IPv4" && host.startsWith("127."));
+  if (kind === "IPv6") {
+    try {
+      // Use the URL parser to canonicalize expanded and mapped IPv6 literals.
+      const address = new URL(`http://[${host}]`).hostname;
+      local = address === "[::1]" || /^\[::ffff:7f[0-9a-f]{2}:/.test(address);
+    } catch {
+      // Configured targets are display strings. Never let one hide the page.
+      return { target, kind: "Address", local: false };
+    }
+  }
+  return { target, kind, local };
+}
+
+export function preferredDnsTarget(targets: string[]) {
+  const entries = targets.map(dnsTarget);
+  return entries.find(({ kind, local }) => !local && (kind === "IPv4" || kind === "IPv6"))
+    ?? entries.find(({ local }) => !local)
+    ?? entries.at(0);
+}
 
 /* -------------------------------------------------------------------------- */
 /* Which lists a device actually filters with                                  */

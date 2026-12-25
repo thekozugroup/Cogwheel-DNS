@@ -44,7 +44,7 @@ export const Dialog = (props: React.ComponentProps<typeof ArkDialog.Root>) => {
 const dialogOverlayVariants = tv({
   base: [
     "fixed inset-0 z-50",
-    "bg-black/32 backdrop-blur-xs",
+    "bg-black/32 motion-safe:backdrop-blur-xs",
     "duration-200",
     "peer peer-data-[slot=dialog-overlay]:hidden",
     "data-[state=open]:fade-in-0 data-[state=open]:animate-in",
@@ -58,7 +58,7 @@ export const DialogOverlay = (
 ) => {
   const { className, ...rest } = props;
 
-  const { modal } = _useDialog();
+  const { modal } = useDialog();
 
   if (!modal) {
     return null;
@@ -95,15 +95,15 @@ const DialogPositioner = (
 
 const dialogContentVariants = tv({
   base: [
-    "[--space:var(--spacing-gutter)]",
+    "[--space:var(--spacing-panel)]",
     "z-[calc(50+var(--layer-index,0))]",
     "relative",
     "row-start-2",
     "max-h-[calc(100svh-2rem)] min-h-0 w-full min-w-0",
-    "flex flex-col overflow-hidden",
+    "flex flex-col overflow-y-auto overscroll-contain [overflow-wrap:anywhere]",
     "bg-popover",
     "text-popover-foreground",
-    "rounded-2xl border shadow-lg/5",
+    "frost overlay-surface rounded-3xl",
     "outline-none",
     "translate-y-[calc(-1.25rem*var(--nested-layer-count))]",
     "transition-[scale,opacity,translate] duration-200 ease-in-out will-change-transform",
@@ -130,7 +130,7 @@ const dialogContentVariants = tv({
       true: [
         "max-sm:max-h-[calc(100svh-3rem)]",
         "max-sm:max-w-none",
-        "max-sm:rounded-none max-sm:rounded-t-2xl max-sm:border-x-0 max-sm:border-t max-sm:border-b-0",
+        "max-sm:rounded-none max-sm:rounded-t-3xl max-sm:pb-[env(safe-area-inset-bottom)]",
         "max-sm:opacity-[calc(1-min(var(--nested-dialogs),1))]",
         "max-sm:data-[state=closed]:slide-out-to-bottom-5 max-sm:data-[state=open]:slide-in-from-bottom-5",
         "max-sm:data-[state=closed]:zoom-out-100 max-sm:data-[state=open]:zoom-in-100",
@@ -281,7 +281,7 @@ export const DialogTitle = (
   return (
     <ArkDialog.Title
       className={cn(
-        "font-heading font-semibold text-lg leading-none",
+        "font-heading font-semibold text-xl leading-tight",
         className
       )}
       data-slot="dialog-title"
@@ -316,10 +316,9 @@ export const DialogFooter = (props: React.ComponentProps<typeof ark.div>) => {
       className={cn(
         "shrink-0",
         "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
-        "sm:rounded-b-[calc(var(--radius-2xl)-1px)]",
+        "sm:rounded-b-3xl",
         "px-(--space) py-4",
-        "bg-muted/48",
-        "border-t",
+        "bg-muted",
         className
       )}
       data-slot="dialog-footer"
@@ -328,7 +327,7 @@ export const DialogFooter = (props: React.ComponentProps<typeof ark.div>) => {
   );
 };
 
-const _useDialog = () => {
+const useDialog = () => {
   const context = React.useContext(DialogContext);
 
   if (!context) {

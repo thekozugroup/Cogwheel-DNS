@@ -10,6 +10,7 @@ import { Status } from "@/components/ui/status";
 import { PageHeader, PageSections, PageShell } from "@/components/app/page";
 import { SectionCard } from "@/components/app/section-card";
 import { DataTable, NarrowRow, type Column } from "@/components/app/data-table";
+import { IpAddress } from "@/components/app/ip-address";
 import { DeviceEditor } from "./devices/editor";
 
 type UnnamedClient = DeviceList["unnamed_clients"][number];
@@ -45,7 +46,8 @@ function focusButtonNamed(name: string): boolean {
 export function DevicesScreen() {
   const { devices, unnamed_clients: unnamed } = useSnapshot("devices");
   const catalogue = useSnapshot("lists");
-  const { phase, error } = useCogwheelStatus();
+  const { phase, failures } = useCogwheelStatus();
+  const error = failures.devices ?? null;
   const { reload } = useCogwheelActions();
   const [params, setParams] = useSearchParams();
   // A plain "Add device" has no URL of its own; an edit (?device=) and naming
@@ -90,11 +92,17 @@ export function DevicesScreen() {
   };
 
   const columns: Column<Device>[] = [
-    { key: "name", header: "Name", render: (row) => row.name },
+    { key: "name", header: "Name", wrap: true, render: (row) => <span className="wrap-anywhere">{row.name}</span> },
     {
       key: "ip",
       header: "IP",
-      render: (row) => <span className="font-mono text-sm">{row.ip_address}</span>,
+      className: "min-w-[10rem] max-w-[14rem] @min-[61rem]/card:min-w-[22rem]",
+      wrap: true,
+      render: (row) => (
+        <span className="wrap-anywhere font-mono text-muted-foreground text-sm">
+          <IpAddress value={row.ip_address} />
+        </span>
+      ),
     },
     {
       key: "filtering",
@@ -113,12 +121,12 @@ export function DevicesScreen() {
         );
       },
     },
-    { key: "lists", header: "Lists", hideBelow: "lg", render: (row) => listsSummary(row, enabled) },
+    { key: "lists", header: "Lists", hideBelow: "xl", render: (row) => listsSummary(row, enabled) },
     {
       key: "rules",
       header: "Rules",
       align: "end",
-      hideBelow: "xl",
+      hideBelow: "2xl",
       render: (row) => <span className="tabular">{formatCount(row.rules.length)}</span>,
     },
     {
@@ -135,10 +143,7 @@ export function DevicesScreen() {
       key: "seen",
       header: "Last seen",
       align: "end",
-      // Measured with the name at its 8rem floor: the fixed columns and Lists
-      // need 478px, Rules brings that to 526 and this column to 626. At "lg"
-      // it arrived before there was room and scrolled the card sideways.
-      hideBelow: "2xl",
+      hideBelow: "3xl",
       render: (row) => <span className="text-muted-foreground text-xs">{formatRelative(row.last_seen_at)}</span>,
     },
   ];
@@ -149,39 +154,31 @@ export function DevicesScreen() {
     const state = filteringState(row, enabled);
     return (
       <NarrowRow
-        // Two lines, each whole: how it filters, then what it did. As one
-        // wrapping run the break fell wherever it fell, and a line ended on a
-        // separator — "Filtering on · All lists · 1 rule ·".
         detail={
-          <>
-            <span className="flex flex-wrap items-center gap-x-2">
+          <div className="space-y-1">
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="inline-flex items-center gap-1.5">
                 <Status size="sm" variant={state.warn ? "warning" : "default"} />
                 <span className={state.warn ? "font-medium text-foreground" : undefined}>{state.phrase}</span>
               </span>
               {state.warn ? null : (
-                <>
-                  <span aria-hidden>·</span>
-                  <span>{row.all_lists ? "All lists" : `${listsSummary(row, enabled)} lists`}</span>
-                </>
+                <span>· {row.all_lists ? "All lists" : `${listsSummary(row, enabled)} lists`}</span>
               )}
               {row.rules.length > 0 ? (
-                <>
-                  <span aria-hidden>·</span>
-                  <span>{pluralize(row.rules.length, "rule")}</span>
-                </>
+                <span>· {pluralize(row.rules.length, "rule")}</span>
               ) : null}
-            </span>
-            <span className="tabular block">
+            </p>
+            <p className="tabular">
               {formatCount(row.queries_24h)} queries, {formatCount(row.blocked_24h)} blocked
-            </span>
-          </>
+            </p>
+          </div>
         }
-        meta={row.ip_address}
+        meta={<IpAddress value={row.ip_address} />}
         metaClassName="font-mono"
         onOpen={() => open({ device: row })}
         openLabel={`Edit ${row.name}`}
         title={row.name}
+        wrapTitle
       />
     );
   };
@@ -190,7 +187,10 @@ export function DevicesScreen() {
     {
       key: "ip",
       header: "Address",
-      render: (row) => <span className="font-mono text-sm">{row.ip}</span>,
+      wrap: true,
+      render: (row) => (
+        <span className="wrap-anywhere font-mono text-sm"><IpAddress value={row.ip} /></span>
+      ),
     },
     {
       key: "traffic",
@@ -222,45 +222,32 @@ export function DevicesScreen() {
   return (
     <PageShell>
       <PageHeader
-        description="Give the addresses on your network names, then decide what each one filters."
+        actions={
+          <Button
+            aria-controls={formOpen ? "device-form" : undefined}
+            aria-expanded={addingIp !== null}
+            onClick={() => (addingIp !== null ? close() : open({}))}
+            ref={addButton}
+          >
+            <PlusIcon aria-hidden />
+            Add device
+          </Button>
+        }
+        description="Name devices on your network and choose what each one filters."
         title="Devices"
       />
 
       <PageSections>
-        <SectionCard
-          actions={
-            <Button
-              aria-controls="device-form"
-              aria-expanded={addingIp !== null}
-              onClick={() => (addingIp !== null ? close() : open({}))}
-              ref={addButton}
-              variant="outline"
-            >
-              <PlusIcon aria-hidden />
-              Add device
-            </Button>
-          }
-          title="Named devices"
-        >
-          {/* Full width, so the table gets the page's own column. Measured
-              minimum content widths: 406px for the four columns below @lg,
-              541px for the six at @lg, 589px for all seven at @xl — so a
-              desktop draws every column and a phone's container falls
-              through to the two-line row. */}
+        <SectionCard title="Named devices">
           <DataTable
             card={narrowRow}
+            caption="Named devices"
             columns={columns}
             empty={{
               icon: LaptopIcon,
               title: "No devices named yet",
               description:
                 "Name the ones the household will recognise first — the TV, the kids' tablets, the work laptop.",
-              action: (
-                <Button aria-controls="device-form" aria-expanded={addingIp !== null} onClick={() => open({})} variant="outline">
-                  <PlusIcon aria-hidden />
-                  Add device
-                </Button>
-              ),
             }}
             error={error}
             errorTitle="Could not load your devices"
@@ -270,7 +257,7 @@ export function DevicesScreen() {
             rowActionLabel={(row) => `Edit ${row.name}`}
             rowKey={(row) => row.id}
             rows={devices}
-            stackBelow="md"
+            stackBelow="lg"
           />
         </SectionCard>
 
@@ -305,20 +292,21 @@ export function DevicesScreen() {
           title="Unnamed devices"
         >
           <DataTable
+            caption="Unnamed devices"
             card={(row) => (
-              // The button rides on the first line, beside the address, so the
-              // counts get the row's full width instead of a 130px column
-              // that broke them over three lines.
               <NarrowRow
                 detail={
-                  <span className="tabular">
-                    {formatCount(row.queries_24h)} queries, {formatCount(row.blocked_24h)} blocked ·{" "}
-                    {formatRelative(row.last_seen_at)}
-                  </span>
+                  <div className="space-y-1">
+                    <p className="tabular">
+                      {formatCount(row.queries_24h)} queries, {formatCount(row.blocked_24h)} blocked ·{" "}
+                      {formatRelative(row.last_seen_at)}
+                    </p>
+                    <NameButton ip={row.ip} onName={() => open({ ip: row.ip })} />
+                  </div>
                 }
-                meta={<NameButton ip={row.ip} onName={() => open({ ip: row.ip })} />}
-                title={row.ip}
+                title={<IpAddress value={row.ip} />}
                 titleClassName="font-mono"
+                wrapTitle
               />
             )}
             columns={unnamedColumns}

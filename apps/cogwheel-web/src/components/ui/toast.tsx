@@ -43,12 +43,12 @@ export const Toaster = (props: ToasterProps) => {
     <Portal>
       <ArkToaster
         className={cn(
-          "w-[calc(100%-var(--viewport-offset-left))] sm:w-(--width)",
+          "@container/toaster w-[calc(100%-var(--viewport-offset-left))] sm:w-(--width)",
           "data-[align=center]:left-[calc(var(--viewport-offset-right)/2)]!",
           "sm:data-[align=center]:w-full",
           className
         )}
-        style={{ "--width": "356px", ...style } as React.CSSProperties}
+        style={{ "--width": "min(22.25rem, calc(100vw - 64px))", ...style } as React.CSSProperties}
         toaster={toasterInstance}
         {...rest}
       >
@@ -88,11 +88,12 @@ const ToastItem = (props: ToastItemProps) => {
         "z-(--z-index) translate-x-(--x) translate-y-(--y)",
         "relative",
         "w-[calc(100%-var(--viewport-offset-left))] sm:w-(--width)",
-        "px-3.5 py-3",
-        "flex items-start justify-between gap-1.5",
+        "max-h-[min(72dvh,calc(100dvh-4rem))] px-[14px] py-[12px]",
+        "flex items-start justify-between gap-[8px] @max-[20rem]/toaster:flex-col",
+        toastData.action && "flex-col",
         "bg-popover",
         "select-none text-card-foreground text-sm",
-        "rounded-lg border shadow-lg/5",
+        "frost overlay-surface rounded-2xl",
         "scale-(--scale) opacity-(--opacity)",
         "transition-all duration-250 will-change-[translate,opacity,scale]",
         "ease-[cubic-bezier(0.21,1.02,0.73,1)]",
@@ -105,18 +106,13 @@ const ToastItem = (props: ToastItemProps) => {
       data-slot="toast"
       {...rest}
     >
-      <div className="flex items-start gap-1.5">
+      {/* Ark adds invisible hit regions outside the toast. Only the message
+          scrolls, leaving Dismiss and Undo in reach even for long errors. */}
+      <div className="flex min-h-0 min-w-0 max-w-full items-start gap-[8px] self-stretch overflow-y-auto overscroll-contain [overflow-wrap:anywhere]">
         <div
           className={cn(
-            // The 700/300 partners, not the 400 accents: a red-400 glyph on
-            // --popover is 2.89:1 and a yellow-400 one 1.36:1, under the 3:1
-            // §7 asks of a meaningful graphic.
-            //
-            // Success is not a status. "Protection paused" succeeded, and a
-            // green tick beside it said the household was healthy at the
-            // moment it stopped being filtered. Green means protected,
-            // allowed, online (DESIGN.md §2); a confirmation that the click
-            // worked is neutral.
+            // Success includes pausing protection. Keep that tick neutral.
+            "@max-[20rem]/toaster:hidden",
             "in-data-[type=warning]:text-warning-foreground",
             "in-data-[type=success]:text-foreground",
             "in-data-[type=error]:text-destructive-foreground",
@@ -147,12 +143,11 @@ const ToastItem = (props: ToastItemProps) => {
         </div>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="ms-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-[8px]">
         {toastData.action && (
           <ArkToast.ActionTrigger
             asChild
             data-slot="toast-action-trigger"
-            onClick={toastData.action.onClick}
           >
             <Button size="sm" variant="secondary">
               {toastData.action.label}

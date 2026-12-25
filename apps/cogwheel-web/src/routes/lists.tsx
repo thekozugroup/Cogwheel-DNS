@@ -8,7 +8,6 @@ import { cn } from "@/lib/utils";
 import { useCogwheelActions, useCogwheelStatus, useSnapshot } from "@/data/context";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
-import { Badge } from "@/components/ui/badge";
 import { Status } from "@/components/ui/status";
 import { Switch } from "@/components/ui/switch";
 import { PageHeader, PageSections, PageShell } from "@/components/app/page";
@@ -27,7 +26,8 @@ type DialogCopy = { title: string; description: string; consequence?: string; co
 export function ListsScreen() {
   const catalogue = useSnapshot("lists");
   const { devices } = useSnapshot("devices");
-  const { phase, error, busy } = useCogwheelStatus();
+  const { phase, failures, busy } = useCogwheelStatus();
+  const error = failures.lists ?? null;
   const { mutate, reload } = useCogwheelActions();
   // The dialog's copy is fixed when it opens. Worked out on every render, it
   // changed under the spinner — the optimistic disable and the refetch after
@@ -144,11 +144,10 @@ export function ListsScreen() {
   };
   const addToggle = (
     <Button
-      aria-controls="add-list"
+      aria-controls={adding ? "add-list" : undefined}
       aria-expanded={adding}
       onClick={() => openAdd(!adding)}
       ref={addButton}
-      variant="outline"
     >
       <PlusIcon aria-hidden />
       Add a list
@@ -179,7 +178,7 @@ export function ListsScreen() {
       // plain lines under the address. A pill is for a word or two.
       render: (row) => (
         <div className="min-w-0">
-          <span className="block truncate text-foreground">{row.name}</span>
+          <span className="block wrap-anywhere font-medium text-foreground">{row.name}</span>
           <span className="block truncate font-mono text-muted-foreground text-xs" title={row.url}>
             {truncateUrl(row.url, 60)}
           </span>
@@ -201,17 +200,15 @@ export function ListsScreen() {
       key: "kind",
       header: "Format",
       hideBelow: "2xl",
-      render: (row) => <Badge variant="outline">{listKindLabel(row.kind)}</Badge>,
+      render: (row) => <span className="text-muted-foreground text-sm">{listKindLabel(row.kind)}</span>,
     },
     { key: "enabled", header: "Enabled", render: enabledSwitch },
     {
       key: "rules",
       header: "Rules loaded",
       align: "end",
-      // Dimmed while a fetch is in flight: the figure is from the last fetch
-      // and is about to change.
       render: (row) => (
-        <span className={cn("tabular", isRefreshing(row) && "text-muted-foreground opacity-64")}>
+        <span className={cn("tabular", isRefreshing(row) && "text-muted-foreground")}>
           {formatCount(row.rule_count)}
         </span>
       ),
@@ -252,10 +249,8 @@ export function ListsScreen() {
     },
   ];
 
-  // The phone row: the name, its switch and "⋯" on the first line; format,
-  // rules and freshness on the second; a failure, when there is one, in words
-  // under that. Refresh moves into the menu — at 375px there is room for one
-  // icon button beside a switch, and the menu is the one that holds two verbs.
+  // The phone row keeps the name and details readable, with the switch and
+  // menu beside them if they fit. The menu also holds Refresh on compact rows.
   const narrowRow = (row: ListSource) => (
     <NarrowRow
       actions={
@@ -292,24 +287,14 @@ export function ListsScreen() {
       }
       lead={row.last_error ? <Status size="sm" variant="destructive" /> : null}
       title={row.name}
+      wrapTitle
     />
   );
 
   return (
     <PageShell>
       <PageHeader
-        actions={
-          <Button
-            isLoading={refreshingAll}
-            onClick={() => void refresh()}
-            title="Re-download every subscribed blocklist now. Takes up to a minute."
-            variant="outline"
-          >
-            <RotateCwIcon aria-hidden />
-            Refresh all
-          </Button>
-        }
-        description="What gets blocked for the whole household, and the exceptions on top of it."
+        description="Manage the blocklists and rules that filter your household’s lookups."
         title="Lists"
       />
 
@@ -318,7 +303,20 @@ export function ListsScreen() {
             Subscribing happens once or twice a year; looking at what is
             subscribed happens every time this page is opened. */}
         <SectionCard
-          actions={addToggle}
+          actions={
+            <>
+              <Button
+                isLoading={refreshingAll}
+                onClick={() => void refresh()}
+                title="Re-download every subscribed blocklist now. Takes up to a minute."
+                variant="outline"
+              >
+                <RotateCwIcon aria-hidden />
+                Refresh all
+              </Button>
+              {addToggle}
+            </>
+          }
           busy={refreshingAll}
           description={
             refreshingAll ? (
@@ -334,17 +332,12 @@ export function ListsScreen() {
         >
           <DataTable
             card={narrowRow}
+            caption="Subscribed lists"
             columns={columns}
             empty={{
               icon: ListIcon,
               title: "No lists yet",
               description: "Nothing is blocked by a list until one is added. Light is the gentlest start.",
-              action: adding ? undefined : (
-                <Button aria-controls="add-list" aria-expanded={adding} onClick={() => openAdd(true)} variant="outline">
-                  <PlusIcon aria-hidden />
-                  Add a list
-                </Button>
-              ),
             }}
             error={error}
             errorTitle="Could not load your lists"

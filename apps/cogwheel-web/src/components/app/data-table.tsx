@@ -3,18 +3,18 @@ import { cn } from "@/lib/utils";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EmptyState, ErrorState, LoadingSkeleton } from "@/components/app/states";
 
-/** Container widths a table may shed a column or restack at, in pixels. */
+/** Container widths a table may shed a column or restack at. */
 type ColumnBreakpoint = "sm" | "md" | "lg" | "xl" | "2xl" | "3xl" | "4xl";
 
-/** The same widths Tailwind's `@sm`–`@4xl` container queries use. */
+/** The same widths Tailwind's `@sm`–`@4xl` container queries use, in rem. */
 const WIDTH: Record<ColumnBreakpoint, number> = {
-  sm: 384,
-  md: 448,
-  lg: 512,
-  xl: 576,
-  "2xl": 672,
-  "3xl": 768,
-  "4xl": 896,
+  sm: 24,
+  md: 28,
+  lg: 32,
+  xl: 36,
+  "2xl": 42,
+  "3xl": 48,
+  "4xl": 56,
 };
 
 export type Column<Row> = {
@@ -134,14 +134,19 @@ function useContainerWidth(): [React.RefObject<HTMLDivElement | null>, number | 
     const element = ref.current;
     if (!element) return;
 
-    setWidth(element.clientWidth);
+    const measure = (pixels: number) => {
+      const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+      setWidth(Math.round(pixels) / rem);
+    };
+
+    measure(element.clientWidth);
     if (typeof ResizeObserver === "undefined") return;
 
     const observer = new ResizeObserver((entries) => {
       const measured = entries[0]?.contentRect.width;
       // Rounded: a fractional resize on every scrollbar appearance would
       // re-render every row of a 200-row log for a third of a pixel.
-      if (measured !== undefined) setWidth(Math.round(measured));
+      if (measured !== undefined) measure(measured);
     });
     observer.observe(element);
     return () => observer.disconnect();
@@ -290,7 +295,7 @@ function renderTable<Row>({
   const primary = onRowClick ? fill : undefined;
 
   return (
-    <Table wrapperClassName={cn(stickyHeader && "max-h-[50vh]")}>
+    <Table wrapperClassName={cn(stickyHeader && "max-h-[min(52svh,36rem)]")}>
       {caption ? <caption className="sr-only">{caption}</caption> : null}
       <TableHeader>
         <TableRow>
@@ -301,7 +306,7 @@ function renderTable<Row>({
                 column.align === "end" && "text-right",
                 // The header has to carry its own background, or the rows
                 // scroll underneath a transparent strip.
-                stickyHeader && "sticky top-0 z-10 bg-card",
+                stickyHeader && "sticky top-0 z-10 bg-background bg-[linear-gradient(var(--surface),var(--surface))] first:rounded-ss-xl last:rounded-se-xl",
                 // The fill column is the only one that gives up width, so the
                 // others hold their header on one line instead of stacking
                 // "Queries / Blocked" into two above a cramped number.
@@ -309,6 +314,7 @@ function renderTable<Row>({
                 column.headClassName,
               )}
               key={column.key}
+              scope="col"
             >
               <HeaderText column={column} />
             </TableHead>
@@ -344,7 +350,7 @@ type DataRowProps<Row> = {
 function DataRowBody<Row>({ row, columns, fill, primary, onRowClick, rowActionLabel }: DataRowProps<Row>) {
   return (
     <TableRow
-      className={cn(primary && "cursor-pointer")}
+      className={cn("h-12", primary && "cursor-pointer")}
       onClick={
         primary
           ? (event) => {
@@ -405,7 +411,7 @@ function RowButton({
     <button
       aria-label={label}
       className={cn(
-        "-mx-2 -my-2 block w-[calc(100%+1rem)] rounded-md px-2 py-2 text-left",
+        "-mx-3 -my-2 block w-[calc(100%+1.5rem)] rounded-xl px-3 py-2 text-left pointer-coarse:min-h-11",
         "font-medium text-foreground underline-offset-4 hover:underline",
         "focus-visible:-outline-offset-2",
         wrap ? "whitespace-normal" : "truncate",
@@ -420,12 +426,9 @@ function RowButton({
 }
 
 /**
- * The generic narrow form: one divided row per record, no border of its own.
- * It used to be a bordered, rounded card per row inside the bordered section
- * card — a border around a border, which DESIGN.md §5 rules out. The primary
- * value is the row's first line (a button when the table opens rows), the
- * other columns follow as label/value pairs, and control columns sit at the
- * trailing edge of the first line.
+ * The generic narrow form: a softly inset row per record. The primary value
+ * leads, with the rest shown as label/value pairs. Controls sit at the end of
+ * the first line.
  */
 function renderStacked<Row>({
   columns,
@@ -444,7 +447,7 @@ function renderStacked<Row>({
 }) {
   if (card) {
     return (
-      <ul className="divide-y divide-border">
+      <ul className="space-y-1">
         {rows.map((row) => (
           <li key={rowKey(row)}>{card(row)}</li>
         ))}
@@ -458,7 +461,7 @@ function renderStacked<Row>({
   const valueColumns = columns.filter((column) => !column.stackHeader && column !== primary);
 
   return (
-    <ul className="divide-y divide-border">
+    <ul className="space-y-1">
       {rows.map((row) => {
         // A column that renders nothing for this row would print a label with
         // an empty space beside it. In the table form the header carries the
@@ -469,7 +472,7 @@ function renderStacked<Row>({
 
         return (
           <li
-            className={cn("flex items-start gap-3 py-3", interactive && "cursor-pointer")}
+            className={cn("flex items-start gap-3 rounded-2xl bg-surface p-3", interactive && "cursor-pointer hover:bg-accent")}
             key={rowKey(row)}
             onClick={
               interactive
@@ -485,7 +488,7 @@ function renderStacked<Row>({
                   {interactive ? (
                     <button
                       aria-label={rowActionLabel?.(row)}
-                      className="max-w-full rounded-sm text-left font-medium underline-offset-4 hover:underline"
+                      className="max-w-full rounded-sm text-left font-medium underline-offset-4 hover:underline pointer-coarse:min-h-11"
                       onClick={() => onRowClick?.(row)}
                       type="button"
                     >
@@ -536,8 +539,7 @@ function renderStacked<Row>({
 /**
  * The purpose-built narrow row DESIGN.md §5 asks for: the identifying values
  * on the first line and the ones you came to read on the second (and a third
- * where they will not share one), separated by the list's own divider. Return it from DataTable's
- * `card` prop.
+ * where they will not share one). Return it from DataTable's `card` prop.
  *
  *   ● ads.tiktok.com                      6:12:36 PM   [⋯]
  *   Blocked · household rule · Sam's iPhone
@@ -577,7 +579,7 @@ export function NarrowRow({
   metaClassName?: string;
   /** The second line: state and counts, in words. */
   detail?: React.ReactNode;
-  /** Trailing controls, e.g. a RowMenu. */
+  /** Trailing controls, moved below the text when there is too little room. */
   actions?: React.ReactNode;
   /** Makes the title a button, and the row clickable, that does this. */
   onOpen?: () => void;
@@ -587,7 +589,11 @@ export function NarrowRow({
 }) {
   return (
     <div
-      className={cn("flex items-start gap-3 py-3", onOpen && "cursor-pointer", className)}
+      className={cn(
+        "flex flex-wrap items-start gap-[8px] rounded-2xl bg-surface p-[12px]",
+        onOpen && "cursor-pointer hover:bg-accent",
+        className,
+      )}
       onClick={
         onOpen
           ? (event) => {
@@ -596,46 +602,48 @@ export function NarrowRow({
           : undefined
       }
     >
-      <div className="min-w-0 flex-1">
-        <p className="flex items-baseline gap-2">
-          {lead ? (
-            // On a wrapped title the dot stays on its first line, not between two.
-            <span className={cn("flex shrink-0", wrapTitle ? "h-5 items-center self-start" : "self-center")}>
-              {lead}
-            </span>
-          ) : null}
-          {onOpen ? (
-            <button
-              aria-label={openLabel}
-              className={cn(
-                "min-w-0 flex-1 rounded-sm text-left font-medium text-foreground text-sm",
-                wrapTitle ? "[overflow-wrap:anywhere]" : "truncate",
-                "underline-offset-4 hover:underline",
-                titleClassName,
-              )}
-              onClick={onOpen}
-              type="button"
-            >
-              {title}
-            </button>
-          ) : (
-            <span
-              className={cn(
-                "min-w-0 flex-1 text-foreground text-sm",
-                wrapTitle ? "[overflow-wrap:anywhere]" : "truncate",
-                titleClassName,
-              )}
-            >
-              {title}
-            </span>
-          )}
+      <div className="min-w-0 flex-1 basis-28">
+        <div className="flex flex-wrap items-baseline gap-2">
+          <div className={cn("flex min-w-0 flex-1 items-baseline gap-2", onOpen ? "basis-32" : "basis-28")}>
+            {lead ? (
+              // On a wrapped title the dot stays on its first line.
+              <span className={cn("flex shrink-0", wrapTitle ? "h-5 items-center self-start" : "self-center")}>
+                {lead}
+              </span>
+            ) : null}
+            {onOpen ? (
+              <button
+                aria-label={openLabel}
+                className={cn(
+                  "min-w-0 flex-1 rounded-md text-left font-medium text-foreground text-sm pointer-coarse:-my-2 pointer-coarse:min-h-11",
+                  wrapTitle ? "[overflow-wrap:anywhere]" : "truncate",
+                  "underline-offset-4 hover:underline",
+                  titleClassName,
+                )}
+                onClick={onOpen}
+                type="button"
+              >
+                {title}
+              </button>
+            ) : (
+              <span
+                className={cn(
+                  "min-w-0 flex-1 font-medium text-foreground text-sm",
+                  wrapTitle ? "[overflow-wrap:anywhere]" : "truncate",
+                  titleClassName,
+                )}
+              >
+                {title}
+              </span>
+            )}
+          </div>
           {meta ? (
-            <span className={cn("tabular shrink-0 text-muted-foreground text-xs", metaClassName)}>{meta}</span>
+            <span className={cn("tabular max-w-full shrink-0 wrap-anywhere text-muted-foreground text-xs", metaClassName)}>{meta}</span>
           ) : null}
-        </p>
+        </div>
         {detail ? <div className="mt-1 min-w-0 text-muted-foreground text-xs">{detail}</div> : null}
       </div>
-      {actions ? <div className="-my-1 flex shrink-0 items-center gap-1">{actions}</div> : null}
+      {actions ? <div className="-my-1 ms-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-1">{actions}</div> : null}
     </div>
   );
 }

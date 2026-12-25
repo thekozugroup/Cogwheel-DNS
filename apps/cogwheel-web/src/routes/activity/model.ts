@@ -119,24 +119,18 @@ export function holdsFocus(element: Element): boolean {
 }
 
 /** Whether the newest row has been scrolled out of sight, i.e. someone is reading further down. */
-export function scrolledIntoList(region: HTMLElement): boolean {
+export function scrolledIntoList(region: HTMLElement, main: HTMLElement): boolean {
   const scroller = region.querySelector<HTMLElement>('[data-slot="table-wrapper"]');
   if (scroller && scroller.scrollTop > 8) return true;
   const newest = region.querySelector<HTMLElement>("[data-row-actions]");
   if (!newest) return false;
-  // The page scrolls under the sticky top bar, which is <main>'s sibling, so
-  // the top of what can be seen is whichever of the two ends lower.
-  const main = document.getElementById("main");
-  const top = Math.max(
-    main?.getBoundingClientRect().top ?? 0,
-    main?.previousElementSibling?.getBoundingClientRect().bottom ?? 0,
-  );
-  return newest.getBoundingClientRect().bottom < top;
+  // The top bar sits outside the scrollable main element.
+  return newest.getBoundingClientRect().bottom < main.getBoundingClientRect().top;
 }
 
 /**
- * The words after "Live". `long` is the rest of the sentence where there is
- * room for it; below sm the line is the switch, one word and "Show N new".
+ * The words after "Live". `long` supplies more detail where the control strip
+ * has room to show it.
  */
 export function streamWords(live: boolean, status: StreamStatus, interacting: boolean): { short: string; long?: string } {
   if (!live) return { short: "paused", long: " — new queries wait above the list" };

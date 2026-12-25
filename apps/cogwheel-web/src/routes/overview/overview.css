@@ -1,0 +1,108 @@
+/* The three states share the same silhouette. The glow sits on the far
+   side of the count, and the status has its own scrim that grows with text. */
+.protection-card {
+  --primary: white;
+  --primary-foreground: #142744;
+  --ring: white;
+  --shade: #06295c;
+  --glow: #ffe4ab;
+  --sky-edge: #6bc6ff;
+  --wash: #1c73d8;
+  --base: #073c88;
+  background:
+    linear-gradient(108deg, var(--base) 7%, color-mix(in srgb, var(--base) 56%, transparent) 42%, transparent 74%),
+    radial-gradient(ellipse 79% 32% at 94% 50%, var(--glow), transparent 56%),
+    radial-gradient(ellipse 104% 83% at 98% 29%, var(--sky-edge) 10%, var(--wash) 66%, transparent 99%),
+    var(--shade);
+}
+
+.protection-card[data-tone="warn"] {
+  --shade: #4f250d;
+  --glow: #ffdf8b;
+  --sky-edge: #ff963c;
+  --wash: #c74719;
+  --base: #753412;
+}
+
+.protection-card[data-tone="bad"] {
+  --shade: #481324;
+  --glow: #ffbe88;
+  --sky-edge: #ff835d;
+  --wash: #c33551;
+  --base: #7d1b39;
+}
+
+.protection-card > svg {
+  mask-image: linear-gradient(110deg, transparent 14%, black 75%);
+}
+
+/* Keep multi-million counts on one line. Use the localized string, so the
+   fit includes grouping separators. Each count has its own container. */
+.query-count {
+  font-size: min(var(--display-size), calc(128cqi / var(--characters)));
+  line-height: 1.1;
+  font-weight: 500;
+  letter-spacing: -0.055em;
+}
+
+.protection-card .query-count {
+  --display-size: clamp(2.25rem, 15cqi, 4rem);
+}
+
+.traffic-panel .query-count {
+  --display-size: clamp(2.25rem, 10cqi, 3.5rem);
+}
+
+@container page (width < 17rem) {
+  /* At phone widths with enlarged text, labels reach the bright right edge. */
+  .protection-card {
+    --sky-edge: var(--base);
+    --glow: var(--wash);
+  }
+}
+
+.protection-status::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -4.5rem calc(-1 * var(--spacing-panel)) calc(-1 * var(--spacing-panel));
+  background: linear-gradient(transparent, color-mix(in srgb, var(--shade) 88%, transparent) 4.5rem, var(--shade));
+}
+
+/* Before the first query this surface takes the whole row. The text needs
+   a dark backing only on its own side of the wide setup banner. */
+@container protection (width >= 48rem) {
+  .protection-status {
+    max-width: 56%;
+  }
+
+  .protection-status::before {
+    right: -42%;
+    mask-image: linear-gradient(to right, black 73%, transparent);
+  }
+}
+
+@media (forced-colors: active), (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  .protection-card[data-tone] {
+    background: var(--shade);
+  }
+
+  .protection-card > svg, .protection-status::before {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  :root, :root[data-theme="dark"] {
+    --answered: Highlight;
+    --blocked: CanvasText;
+  }
+
+  .query-bars, .query-bars *, .query-legend span[aria-hidden] {
+    forced-color-adjust: none;
+  }
+
+  .query-bars [data-series="blocked"] {
+    box-shadow: 0 -1px Canvas;
+  }
+}

@@ -7,14 +7,14 @@ export const Card = (props: React.ComponentProps<typeof ark.div>) => {
   return (
     <ark.div
       className={cn(
-        "[--space:var(--spacing-gutter)]",
+        "[--space:var(--spacing-panel)]",
         "group/card",
         "py-(--space)",
-        "flex flex-col gap-4",
+        "flex min-w-0 flex-col gap-4",
         "bg-card",
         "text-foreground",
         "has-data-[variant=image]:pt-0 has-data-[slot=card-footer]:pb-0",
-        "rounded-xl border shadow-xs/5",
+        "rounded-3xl",
         className
       )}
       data-slot="card"
@@ -43,7 +43,7 @@ export const CardHeader = (props: HeaderProps) => {
         "grid auto-rows-min grid-rows-[auto_auto] gap-1",
         "px-(--space)",
         "items-start",
-        "has-data-[slot=card-action]:grid-cols-[1fr_auto]",
+        "has-data-[slot=card-action]:grid-cols-[minmax(0,1fr)_auto]",
         className
       )}
       data-slot="card-header"
@@ -66,7 +66,7 @@ export const CardTitle = (props: React.ComponentProps<typeof ark.div>) => {
   return (
     <ark.div
       className={cn(
-        "font-heading font-semibold text-foreground text-lg/6",
+        "min-w-0 font-heading font-semibold text-foreground text-xl/6 [overflow-wrap:anywhere]",
         className
       )}
       data-slot="card-title"
@@ -82,7 +82,7 @@ export const CardDescription = (
 
   return (
     <ark.div
-      className={cn("row-start-2", "text-muted-foreground text-sm", className)}
+      className={cn("row-start-2 min-w-0 [overflow-wrap:anywhere]", "text-muted-foreground text-sm", className)}
       data-slot="card-description"
       {...rest}
     />
@@ -124,9 +124,9 @@ export const CardFooter = (props: React.ComponentProps<typeof ark.div>) => {
       className={cn(
         "flex items-center gap-2",
         "px-(--space)",
-        "bg-muted/48",
-        "rounded-b-xl border-t",
-        "py-(--space)",
+        "bg-muted",
+        "rounded-b-3xl",
+        "py-4",
         className
       )}
       data-slot="card-footer"

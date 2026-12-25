@@ -50,7 +50,7 @@ const menuContentVariants = tv({
     "p-1",
     "bg-popover",
     "text-popover-foreground",
-    "rounded-xl border shadow-lg/5",
+    "frost overlay-surface rounded-2xl",
     "origin-(--transform-origin)",
     "outline-none",
     "overflow-y-auto",
@@ -84,19 +84,8 @@ export const MenuContent = (props: MenuContentProps) => {
   );
 };
 
-/**
- * The highlighted item — keyboard or pointer, Ark does not distinguish — is
- * inverted: primary surface, primary foreground. It was --accent on
- * --popover, #f5f5f5 on #fff, 1.09:1 with no outline, so a keyboard user
- * arrowing through a row menu could not see which verb Enter would fire. An
- * inverted row is how a native menu marks the same thing, and in a black and
- * white product it is the only highlight that reads at a glance.
- *
- * `destructive` keeps its name for the call sites but not its red. DESIGN.md
- * §2: a status colour on a control is a colour being used as a control. The
- * guard on "Delete list…" is the ConfirmDialog it opens, which is where the
- * red lives, on the sentence describing what the appliance will be in after.
- */
+/** Invert the active item for both keyboard and pointer navigation.
+ * Destructive actions explain their consequences in the confirmation. */
 const menuItemVariants = tv({
   base: [
     "group/menu-item",

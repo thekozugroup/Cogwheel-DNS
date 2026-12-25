@@ -50,7 +50,7 @@ export function SectionCard({
   return (
     <Card
       aria-busy={busy || undefined}
-      className={cn("@container/card shadow-none", className)}
+      className={cn("@container/card", className)}
       id={id}
     >
       {/* Where the card is narrow, the actions go under the title rather than
@@ -59,8 +59,8 @@ export function SectionCard({
           at 1024px with 200% text a desktop window held a 380px card whose
           title was squeezed to "Activity / log" while "Show the variable
           names" ran past its edge. */}
-      <CardHeader className="@max-md/card:grid-cols-1!">
-        <CardTitle asChild className="text-base">
+      <CardHeader className="gap-x-4 @max-md/card:grid-cols-1!">
+        <CardTitle asChild className={headingLevel === 3 ? "text-lg" : undefined}>
           <Heading id={titleId}>{title}</Heading>
         </CardTitle>
         {description ? <CardDescription>{description}</CardDescription> : null}

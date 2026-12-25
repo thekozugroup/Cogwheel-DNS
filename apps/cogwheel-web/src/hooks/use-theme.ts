@@ -32,14 +32,9 @@ function apply(resolved: ResolvedTheme): void {
 
 export function useTheme() {
   const [preference, setPreference] = React.useState<ThemePreference>(readPreference);
-  const [resolved, setResolved] = React.useState<ResolvedTheme>(() =>
-    readPreference() === "system" ? systemTheme() : (readPreference() as ResolvedTheme),
-  );
 
   React.useEffect(() => {
-    const next = preference === "system" ? systemTheme() : preference;
-    setResolved(next);
-    apply(next);
+    apply(preference === "system" ? systemTheme() : preference);
 
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, preference);
@@ -50,14 +45,10 @@ export function useTheme() {
     if (preference !== "system") return;
 
     const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => {
-      const followed = systemTheme();
-      setResolved(followed);
-      apply(followed);
-    };
+    const onChange = () => apply(systemTheme());
     media.addEventListener("change", onChange);
     return () => media.removeEventListener("change", onChange);
   }, [preference]);
 
-  return { preference, resolved, setPreference };
+  return { preference, setPreference };
 }

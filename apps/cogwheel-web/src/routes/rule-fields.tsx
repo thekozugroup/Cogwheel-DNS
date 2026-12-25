@@ -25,7 +25,7 @@ export function DomainField({
   error,
   hint,
   label = "Domain",
-  placeholder = "ads.example.com",
+  placeholder = "example.com",
   className,
   inputRef,
   onKeyDown,
@@ -53,6 +53,7 @@ export function DomainField({
         autoCapitalize="none"
         autoComplete="off"
         autoCorrect="off"
+        className="px-[12px]"
         data-screen-search={searchTarget ? "true" : undefined}
         inputMode="url"
         onChange={(event) => onChange(event.target.value)}
@@ -92,20 +93,20 @@ export function RuleActionField({
 }) {
   const labelId = React.useId();
   return (
-    <div className={cn("flex flex-col gap-2", className)}>
+    <div className={cn("flex min-w-0 flex-col gap-2", className)}>
       <GroupLabel id={labelId}>Action</GroupLabel>
       <SegmentGroup
         aria-labelledby={labelId}
-        className="w-fit rounded-lg border p-0.5 pointer-fine:h-8"
+        className="w-fit max-w-full flex-wrap"
         onValueChange={(details) => {
           if (details.value === "block" || details.value === "allow") onChange(details.value);
         }}
         value={value}
       >
-        <SegmentGroupItem className="px-3" value="block">
+        <SegmentGroupItem className="min-w-0 grow px-3 py-1" value="block">
           <SegmentGroupItemText className="text-sm">Block</SegmentGroupItemText>
         </SegmentGroupItem>
-        <SegmentGroupItem className="px-3" value="allow">
+        <SegmentGroupItem className="min-w-0 grow px-3 py-1" value="allow">
           <SegmentGroupItemText className="text-sm">Allow</SegmentGroupItemText>
         </SegmentGroupItem>
       </SegmentGroup>
@@ -122,8 +123,8 @@ export function RuleActionField({
  */
 export function RowButtonSlot({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-2">
-      <span aria-hidden className="select-none text-sm leading-snug">
+    <div className="flex min-w-0 flex-col items-start gap-2 self-end @min-[32rem]/rule-form:self-start">
+      <span aria-hidden className="hidden select-none text-sm leading-snug @min-[32rem]/rule-form:block">
         &nbsp;
       </span>
       {children}

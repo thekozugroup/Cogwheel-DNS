@@ -15,7 +15,7 @@ const buttonVariants = tv({
     // `whitespace-nowrap` and a fixed height, and "Load older than 9:59:47 PM"
     // ran 168px past a 375px card. So the sizes below are minimum heights.
     "max-w-full font-medium text-sm",
-    "rounded-lg",
+    "rounded-full [overflow-wrap:anywhere]",
     // Everything a button animates, named rather than `transition-all`: the focus
     // outline is the one thing that must be there the instant the key is released,
     // and `all` was easing it in over 150 ms.
@@ -30,84 +30,26 @@ const buttonVariants = tv({
   ],
   variants: {
     variant: {
-      default: [
-        "bg-primary",
-        "border border-transparent shadow-primary/24 shadow-sm",
-        "text-primary-foreground",
-        "hover:bg-primary/90",
-        "focus-visible:border-background",
-      ],
-      outline: [
-        "bg-transparent",
-        "text-foreground",
-        "border border-input shadow-sm/5",
-        "hover:bg-accent hover:text-accent-foreground",
-        // --muted, not --input: --input is the 3:1 edge now, and a fill in
-        // the edge's own colour would swallow it.
-        "dark:bg-muted/60 dark:hover:bg-accent",
-        "focus-visible:border-primary",
-      ],
-      /**
-       * Deliberately the same neutral outline as `outline`, and not a red one.
-       * Red, green and yellow-400 are reserved for status in this product —
-       * a StatusPill saying "Blocked", a list whose last fetch failed — and a
-       * button is not a status: "Clear log" in red outline was decorating a
-       * control with the palette that elsewhere means something is wrong. The
-       * variant stays because the call sites mean it, and because the guard on
-       * anything irreversible is the ConfirmDialog, which is where the red now
-       * lives — on the sentence describing what the click does.
-       */
-      destructive: [
-        "bg-transparent",
-        "text-foreground",
-        "border border-input shadow-sm/5",
-        "hover:bg-accent hover:text-accent-foreground",
-        "dark:bg-muted/60 dark:hover:bg-accent",
-        "focus-visible:border-primary",
-      ],
-      secondary: [
-        "bg-secondary",
-        "text-secondary-foreground",
-        "border border-transparent",
-        "focus-visible:border-primary",
-        "hover:bg-secondary/80",
-      ],
-      ghost: [
-        "hover:bg-accent hover:text-accent-foreground",
-        "border border-transparent",
-        "focus-visible:border-primary",
-      ],
-      link: [
-        "text-primary",
-        "underline-offset-4",
-        "border border-transparent",
-        "hover:underline",
-        "focus-visible:border-primary",
-      ],
+      default: "bg-primary text-primary-foreground hover:bg-primary/88",
+      outline: "bg-muted text-foreground hover:bg-accent",
+      // Consequences and the confirmation name what will be lost. A red
+      // control would compete with a blocked or failed status beside it.
+      destructive: "bg-muted text-foreground hover:bg-accent",
+      secondary: "bg-secondary text-secondary-foreground hover:bg-accent",
+      ghost: "hover:bg-accent hover:text-accent-foreground",
+      link: "text-primary underline-offset-4 hover:underline",
     },
     size: {
-      xs: [
-        "min-h-6",
-        "gap-1.5",
-        "px-2 py-0.5",
-        "text-xs",
-        "rounded-sm",
-        "[&_svg:not([class*='size-'])]:size-2.5",
-      ],
-      sm: [
-        "min-h-7",
-        "px-2.5 py-1",
-        "gap-1.5",
-        "[&_svg:not([class*='size-'])]:size-3.5",
-      ],
-      md: ["min-h-8", "px-3", "py-1"],
-      lg: ["min-h-9", "px-3.5", "py-1.5"],
-      xl: ["min-h-10", "text-base", "px-4", "py-2"],
-      "icon-xs": "size-6 rounded-sm",
-      "icon-sm": "size-7",
-      "icon-md": "size-8",
-      "icon-lg": "size-9",
-      "icon-xl": "size-10 [&_svg:not([class*='size-'])]:size-5",
+      xs: ["min-h-7", "gap-1.5", "px-2.5 py-1", "text-xs", "[&_svg:not([class*='size-'])]:size-3"],
+      sm: ["min-h-8", "px-3 py-1.5", "gap-1.5", "[&_svg:not([class*='size-'])]:size-3.5"],
+      md: ["min-h-10", "px-4", "py-2"],
+      lg: ["min-h-11", "px-5", "py-2"],
+      xl: ["min-h-12", "text-base", "px-5", "py-2.5"],
+      "icon-xs": "size-7",
+      "icon-sm": "size-8",
+      "icon-md": "size-9",
+      "icon-lg": "size-10",
+      "icon-xl": "size-11 [&_svg:not([class*='size-'])]:size-5",
     },
     clickEffect: {
       true: "active:not-aria-[haspopup]:scale-[0.98]",
@@ -173,11 +115,12 @@ export const Button = (props: ButtonProps) => {
       type="button"
       {...rest}
       aria-busy={isLoading}
-      aria-disabled={isLoading}
+      disabled={isLoading || rest.disabled}
+      aria-disabled={isLoading || rest["aria-disabled"]}
     >
       {isLoading ? (
         <>
-          <span aria-hidden className="invisible">
+          <span aria-hidden className="invisible inline-flex items-center gap-2">
             {children}
           </span>
 
