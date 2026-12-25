@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { SegmentGroup, SegmentGroupItem, SegmentGroupItemText } from "@/components/ui/segment-group";
 import { SelectField } from "@/components/app/select-field";
 import { FormField, GroupLabel } from "@/components/app/form-field";
+import { IpAddress } from "@/components/app/ip-address";
 import { VERDICTS, type Verdict } from "./model";
 
 /**
@@ -88,13 +89,28 @@ export function QueryFilters({
           ) : null}
         </Button>
         <div className={cn("contents", !open && "@max-[42rem]/filters:hidden")} id={panelId}>
-          <SelectField
-            className="col-span-full min-w-0 @min-[42rem]/filters:col-span-1"
-            label="Device"
-            onChange={onDevice}
-            options={deviceOptions}
-            value={device}
-          />
+          <div className="@container/device col-span-full min-w-0 @min-[42rem]/filters:col-span-1">
+            <SelectField
+              className="[&_select]:text-ellipsis"
+              label="Device"
+              onChange={onDevice}
+              options={deviceOptions}
+              value={device}
+            />
+            {/* The native picker exposes the full option to assistive technology,
+                but its closed face can only show a single line. */}
+            {device !== "all" && device !== "unnamed" ? (
+              <p
+                aria-hidden="true"
+                className={cn(
+                  "mt-1.5 text-balance wrap-anywhere font-mono text-muted-foreground text-xs select-text",
+                  device.length <= 15 && "@min-[14rem]/device:hidden",
+                )}
+              >
+                <IpAddress value={device} />
+              </p>
+            ) : null}
+          </div>
           <div className="col-span-full flex min-w-0 flex-col gap-2 @min-[42rem]/filters:col-span-1">
             <GroupLabel id={verdictLabelId}>Verdict</GroupLabel>
             <SegmentGroup
