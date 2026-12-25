@@ -1,36 +1,32 @@
 # Quick start
 
-From nothing to a household that is filtering, in about five minutes of your
-attention. You do not need to know what a DNS server is, and nothing here asks
-you to learn.
+Cogwheel runs a DNS resolver and a local dashboard on a Linux host. Start with
+one device, check that its queries appear and then decide whether to use it for
+the rest of your network.
 
-Cogwheel is one container and one database file. It answers every name the
-devices on your network look up, returns nothing for the ones your blocklists
-name, and serves a small web page where you can see what happened and change
-your mind.
+> [!WARNING]
+> The web dashboard and API have no login. Anyone who can reach them can
+> read your household's DNS history and change filtering. Restrict access
+> to trusted clients and keep ports 53 and 8080 off the public internet.
+> Read [Security](../SECURITY.md) before installing.
 
-**Pick the host you are installing on:**
+| Install path | What you get |
+| --- | --- |
+| [Linux with Docker](#linux-with-docker) | A managed Compose project using the latest release |
+| [Raspberry Pi](#raspberry-pi) | The Linux install with storage and hardware checks |
+| [Unraid](#unraid) | A template for the Docker tab |
+| [Docker Compose from a clone](#docker-compose-from-a-clone) | Your own stack with a released image or a source build |
+| [Without Docker](#without-docker) | A native systemd service |
 
-| | |
-|---|---|
-| [Linux with Docker](#linux-with-docker) | the usual case, and the shortest |
-| [Raspberry Pi](#raspberry-pi) | the reference target — a few Pi-specific steps |
-| [Unraid](#unraid) | a template for the Docker tab |
-| [Docker Compose from a clone](#docker-compose-from-a-clone) | you already run a Compose stack |
-| [Without Docker](#without-docker) | native binary under systemd |
-
-Then, whichever you picked: **[three things to do next](#you-are-filtering--now-do-these-three-things)**
-and **[the two things that go wrong first](#the-two-things-that-go-wrong-first)**.
-
----
+After startup, [connect your first device](#connect-your-first-device).
+For local development, [use loopback ports](../README.md#run-from-source).
 
 ## What you need first
 
-Three things, and the second is the one people skip.
-
 1. **A 64-bit Linux host** — `x86_64` or `aarch64`. On a Raspberry Pi that means
-   the 64-bit OS; there is no 32-bit build. Docker 24 or newer for every path
-   except [without Docker](#without-docker).
+   the 64-bit OS; there is no 32-bit build. The installer and Compose paths use
+   Docker 24+ and Docker Compose v2.24+ for optional environment files.
+   Unraid uses its own Docker integration.
 
 2. **A fixed address for that host.** Every device on the network is about to
    be told *"your DNS server lives at this address"*, and if the address moves
@@ -47,7 +43,8 @@ Three things, and the second is the one people skip.
    router step.
 
 3. **Root on that host**, because binding port 53 and repairing the host's own
-   resolver configuration both need it.
+   resolver configuration both need it. The standard installation uses
+   UDP and TCP port 53 for DNS and TCP port 8080 for the dashboard.
 
 About 200 MB of disk for the image, plus room for the database — a household's
 seven days of query log is tens of megabytes, not gigabytes.
@@ -56,25 +53,18 @@ seven days of query log is tens of megabytes, not gigabytes.
 
 ## Linux with Docker
 
-```sh
-curl -fsSL https://raw.githubusercontent.com/thekozugroup/Cogwheel-DNS/main/scripts/install.sh | sudo sh
-```
-
-That is the whole install. It takes under a minute once the image has pulled.
-
-Piping a script off the internet into root is a reasonable thing to be uneasy
-about, and you do not have to. Download it first and read it — `--print-compose`
-needs no root, reads nothing, writes nothing, and prints the exact deployment
-the real run would write:
+Use a new working directory on the host. [Review the script](../scripts/install.sh)
+and preview the generated project without making persistent changes.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/thekozugroup/Cogwheel-DNS/main/scripts/install.sh -o install.sh
 less install.sh
-sh install.sh --print-compose      # no root, no changes
-sudo sh install.sh                 # the same script, now that you have read it
+sh install.sh --print-compose
 ```
 
-Either way it is the same script and the same install. What it does, in order:
+The installer pulls the latest released image. It can disable the
+`systemd-resolved` stub and change `/etc/resolv.conf`. When ready, run
+`sudo sh install.sh`. The installer performs these checks and changes in order.
 
 1. Checks the OS, the CPU architecture and that Docker is running.
 2. Finds whatever already owns port 53 and deals with it. On the common case —
@@ -101,24 +91,17 @@ It finishes by printing the two lines that matter:
 
 Write that address down. It is the one you are about to put in your router.
 
-Useful flags — `--help` lists them all. These are the downloaded copy from
-above; after an install the same script is at `/etc/cogwheel/install.sh`, which
-is the one to use on a host that never had a checkout:
-
-```sh
-sudo sh install.sh --dns-port 5353     # do not take :53 at all
-sudo sh install.sh --network bridge    # read DEPLOYMENT §5 first
-sudo sh install.sh --upstream 9.9.9.9:53,149.112.112.112:53
-
-sudo /etc/cogwheel/install.sh --uninstall      # reverses exactly what it changed
-```
+Run `sh install.sh --help` for optional settings such as a custom DNS port,
+network mode or upstream. The installed script is at `/etc/cogwheel/install.sh`.
+Read [the network options](DEPLOYMENT.md#5-networking-host-vs-bridge-and-why-it-decides-a-feature)
+before using bridge mode. For removal, [restore client DNS first](DEPLOYMENT.md#12-uninstall).
 
 **You do not need the installer again.** It bootstraps a Compose project and
 then gets out of the way; upgrading is
 [two Compose commands](DEPLOYMENT.md#10-upgrades-and-rollback) from `/etc/cogwheel`,
 the same two as any other Compose install of Cogwheel.
 
-→ [Three things to do next](#you-are-filtering--now-do-these-three-things)
+→ [Connect your first device](#connect-your-first-device)
 
 ---
 
@@ -148,8 +131,9 @@ things are worth knowing that are specific to a Pi.
    `COGWHEEL_RETENTION__QUERY_LOG_MAX_ROWS=250000`. If you would rather the card
    outlive the Pi, set `COGWHEEL_RETENTION__HISTORY_DAYS=0` — that stops the
    per-query rows entirely while keeping the hourly rollups the Overview and
-   Devices pages are built from, so you lose the Activity list and nothing else.
-   Or move the volume to a USB SSD.
+   Devices pages use. This removes the raw Activity log and domain rankings.
+   It also disables AI review and clears its verdicts on startup. To keep
+   those features, consider placing the data volume on a USB SSD.
 
 When it is running, `pi-acceptance.sh` is the finish line. Run it **on the Pi**:
 it checks the things that are about this hardware rather than about DNS — the
@@ -164,16 +148,16 @@ way you fetched the installer:
 ```sh
 # On a host installed with the one-liner, or an Unraid box: no checkout.
 curl -fsSL https://raw.githubusercontent.com/thekozugroup/Cogwheel-DNS/main/scripts/pi-acceptance.sh -o pi-acceptance.sh
+less pi-acceptance.sh
 sudo sh pi-acceptance.sh
-
-# From a checkout, instead of the two lines above.
-sudo sh scripts/pi-acceptance.sh
 ```
+
+If you already have a checkout, run `sudo sh scripts/pi-acceptance.sh` there instead.
 
 It restarts the container as one of its checks and waits up to 60 seconds for
 it to come back ready, so give it that long before deciding it has hung.
 
-→ [Three things to do next](#you-are-filtering--now-do-these-three-things)
+→ [Connect your first device](#connect-your-first-device)
 
 ---
 
@@ -309,7 +293,7 @@ one you built. To switch to published releases, set Repository back to
 `ghcr.io/thekozugroup/cogwheel-dns:latest`, so the Docker tab's update check
 has a published tag to compare against.
 
-→ [Three things to do next](#you-are-filtering--now-do-these-three-things)
+→ [Connect your first device](#connect-your-first-device)
 
 ---
 
@@ -365,123 +349,111 @@ docker compose ps          # wait for STATUS = healthy
 Raspberry Pi 5**, plus the time to download the Rust and Node build images.
 `docker build` compiles the Rust server and the web app from source inside the
 image; the Rust compile alone took 3 min 21 s cold on that x86_64 machine, and
-a Pi 5 has a fraction of its CPU. Start it, then go and do
-[the router step](#1-point-the-router-at-it) while it runs.
+a Pi 5 has a fraction of its CPU. Wait for the container to become healthy
+and test DNS from one device before changing router settings.
 
 On Unraid this block does not apply — it ends in `docker compose`, which stock
 Unraid does not ship. [Unraid has its own version](#building-the-image-yourself-on-unraid).
 
-→ [Three things to do next](#you-are-filtering--now-do-these-three-things)
+→ [Connect your first device](#connect-your-first-device)
 
 ---
 
 ## Without Docker
 
-For hosts where you do not want Docker at all. The service runs as a dedicated
-non-root user under systemd, with `ProtectSystem=strict`, a capability bounding
-set of exactly `CAP_NET_BIND_SERVICE`, and one writable path.
+Use a 64-bit Linux systemd host with `sudo`, Git and either curl or wget for
+the health check. Source builds need the pinned Rust toolchain via rustup,
+a C compiler, Node.js 22 and npm. Build as your normal user and install the
+result with `--skip-build`. A first Rust build can take 20–40 minutes on a Pi.
 
 ```sh
 git clone https://github.com/thekozugroup/Cogwheel-DNS.git
 cd Cogwheel-DNS
-sudo ./scripts/install-native.sh
+cargo build --release --locked -p cogwheel-server
+npm --prefix apps/cogwheel-web ci
+npm --prefix apps/cogwheel-web run build
+sudo ./scripts/install-native.sh --skip-build
 ```
 
-This compiles the server and the web app from source. A cold release build of
-the server took **3 minutes 21 seconds** on the four-core x86_64 machine this
-was written on, and the web app another 11 seconds; **on a Raspberry Pi expect
-20–40 minutes**, because a first Rust build is CPU-bound and a Pi has less of
-it. Start it and go and do the router step while it runs.
+Running the installer without `--skip-build` compiles as root and requires
+both Cargo and npm on root's PATH. The installer creates the `cogwheel`
+system user, handles port 53 and installs the
+[systemd unit](../deploy/cogwheel.service).
 
-Once a release exists, `install-native.sh --tarball` skips the build entirely —
-see [DEPLOYMENT §4](DEPLOYMENT.md#4-native-install-with-systemd).
+To skip compilation, [install a verified release archive](DEPLOYMENT.md#use-a-release-archive)
+with `--tarball`. Leave the router unchanged until the service is verified.
 
-→ [Three things to do next](#you-are-filtering--now-do-these-three-things)
+→ [Connect your first device](#connect-your-first-device)
 
 ---
 
-## You are filtering — now do these three things
+## Connect your first device
 
-Cogwheel is running, but at this moment exactly one device is using it: none.
-Nothing on your network sends it a query until you say so.
+### 1. Check that the appliance is ready
 
-> **Before you open the web UI: it has no authentication.** Anyone who can
-> reach the address can change your filtering, and the box necessarily sees
-> every name your household looks up. Both are deliberate — it is an appliance
-> for one trusted network — and both have consequences. Keep it on your home
-> LAN, and read [SECURITY.md](../SECURITY.md) before doing anything else with
-> it.
+Open the URL printed at installation. For example, a host at `192.168.1.10`
+normally serves the dashboard at `http://192.168.1.10:8080`. In **Lists**, check
+that the starter subscription, **oisd small**, is enabled and has a successful
+download and a nonzero rule count. If the download failed, check the host's
+internet access, then refresh the list.
 
-### 1. Point the router at it
+Open **Overview**. The **Connect your devices** section shows the addresses
+available for DNS. If traffic has already arrived, select **DNS server** to
+expand those instructions.
 
-This is the step that turns an installed appliance into a filtered household,
-and it is the only one that is not optional.
+### 2. Test one device
 
-Set DNS **on the router**, in its DHCP settings — not on each device. That way
-every client is covered, including the ones you cannot configure: a TV, a games
-console, a guest's phone.
+Save the original DNS settings on one phone or computer. Set the Wi-Fi or
+network DNS server to the appliance's LAN IP, such as `192.168.1.10`. Use the
+plain address. The dashboard URL and web port belong only in a browser.
 
-1. Open your router's admin page → *DHCP* or *LAN* → *DNS servers*.
-2. Enter the address the installer printed. The Overview page shows the same
-   address, under **Connect your devices**, so you do not need to have kept
-   the installer's output. (Headless, with no browser to hand:
-   `curl -s http://<cogwheel-host>:8080/api/v1/overview | grep -o '"connect":{[^}]*}'`.)
+Visit a new site, then open **Activity** and look for the new query from
+that device. If you have `dig`, these commands test both DNS transports directly.
+Replace the example IP with your own.
 
-3. **Remove any other entry.** A second resolver in that field is not a backup;
-   it is a coin flip, and half your queries bypass filtering.
-4. **On a dual-stack network, set the IPv6 address too.** A device with an IPv6
-   resolver configured will cheerfully ignore an IPv4-only setting. This is the
-   single most common reason people say filtering "randomly stops working".
-5. Renew leases — reboot the router, or just wait. Devices pick it up as their
-   leases roll over.
+```sh
+dig @192.168.1.10 example.com A +short
+dig @192.168.1.10 example.com A +tcp +short
+```
 
-If your router will not let you change DNS, set it per device instead, or hand
-out Cogwheel's address as the gateway's forwarder.
+Both lookups should return addresses. A direct query tests the resolver.
+A fresh site visit visible in Activity also checks that the client's regular
+DNS path uses it. If logging is off, use the counts on Overview or Devices.
+If a lookup fails, restore the previous DNS setting and [troubleshoot first](DEPLOYMENT.md#8-troubleshooting).
 
-### 2. Check the blocklist arrived
+### 3. Connect the rest of the network
 
-This step is usually already done. A fresh install subscribes you to **oisd
-small** and downloads it on first boot, so open the web UI → **Lists** and look
-for its rule count: the run behind this document reported **56,911 rules** from
-that one list. If the count is missing, the box had no route to the internet
-when it started; it retries on its own.
+Keep the per-device setup if that is all you need. To extend it to the household,
+record the original router DNS settings, then open the router's **LAN** or **DHCP**
+page. Enter the tested Cogwheel address as the DNS server it advertises. Other
+advertised resolvers may bypass filtering. Renew one client's lease and check
+Activity before relying on the change.
 
-oisd small is the right first subscription — it blocks the large majority of
-advertising and tracking and breaks very little. **oisd big** blocks more and
-breaks more, and the picker has eleven presets besides, plus any list URL you
-paste. You can always move up later, and a rule you write outranks every list,
-so moving up is reversible one row at a time.
+The default Docker listeners use IPv4. Check the DNS addresses supplied over
+IPv6 as well. Only advertise an IPv6 address after verifying that Cogwheel
+listens there and answers both UDP and TCP queries. See [router setup](DEPLOYMENT.md#6-pointing-your-router-at-cogwheel).
 
-### 3. Name the devices you care about
+In **Devices**, name the addresses you recognize. Use router reservations to
+keep a device's name and rules associated with the right address.
 
-Open **Devices** and give a few addresses names. The only thing this changes at
-first is that Activity says *"Kitchen tablet"* instead of `192.168.1.20` — but
-a named device is also the unit that per-device settings attach to, so it is
-the prerequisite for putting one tablet on a stricter profile than the rest of
-the house.
-
-Leave everything else at its default. The defaults are chosen for a household,
-and `.env.example` explains each one if you disagree with any of them.
+**To revert**, restore the previous router and device DNS settings and renew
+the clients' leases before stopping Cogwheel.
 
 ### Then check it is actually working
 
-```sh
-sudo /etc/cogwheel/verify-install.sh            # installed with the one-liner
-sudo sh scripts/verify-install.sh               # from the checkout: Compose from a clone, or native
-docker exec cogwheel sh /app/verify-install.sh  # container only, e.g. Unraid
-```
+Choose the command for your installation. Host verification can restart the
+service to check persistence. Use `--skip-restart` to avoid interrupting DNS.
 
-Whichever you have, it checks liveness, readiness, the API, the web UI, the
-advertised resolver addresses, an allowed lookup, a blocked lookup, DNS over
-TCP, and that state survives a restart — which is why the first two need
-`sudo`: they restart the container or the service. It exits non-zero on
-failure, so it is safe to run from cron. Anything it cannot reach is reported
-as SKIP, never as a pass — from inside the container that is the lookups (the
-image carries no `dig`), the restart and the upgrade checks.
+| Installation | Verification command |
+| --- | --- |
+| Installer | `sudo /etc/cogwheel/verify-install.sh --skip-restart` |
+| Compose or native checkout | `sudo sh scripts/verify-install.sh --skip-restart` |
+| Container only, including Unraid | `docker exec cogwheel sh /app/verify-install.sh` |
 
-The honest end-to-end test is from a *different* device, after the router has
-handed out the new setting: open any site heavy with advertising and see the
-Activity page fill up.
+The script checks readiness, the API, the web UI and advertised addresses.
+It can temporarily add a test rule and device. Checks that cannot run are
+marked **SKIP**. On a container without DNS tools, run the lookups from a
+second machine. See the [full verification checklist](DEPLOYMENT.md#7-post-install-verification-checklist).
 
 ---
 

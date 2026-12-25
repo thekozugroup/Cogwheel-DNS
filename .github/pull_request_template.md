@@ -15,9 +15,9 @@ there is one: "Fixes #123".
 ## How I know it works
 
 <!--
-Paste real output, not a claim about it. `sh scripts/verify.sh` is the whole gate — the same
-checks CI runs, in the same order — and `sh scripts/verify.sh --list` prints them without
-running anything.
+Paste the local output of `sh scripts/verify.sh` and include `--browser` for
+dashboard changes. Use `--list` to see which commands will run. Report the
+separate CI results for cross-compilation and image tests when available.
 
 A false green is worse than a known gap — if part of this is untested, or you could not verify
 something in your environment (no aarch64 host, no spare box to point a router at), say so

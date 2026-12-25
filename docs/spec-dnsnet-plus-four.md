@@ -19,8 +19,8 @@ list block → CNAME re-check (list tier only) → allow. Explicit user rules
 outrank the 21 protected suffixes; protected outranks the AI list and the
 subscribed lists only.
 
-**This document is the contract.** Everything in §1–§10 is implemented and
-shipped. Where the code and this file disagree, one of them is a bug — decide
+**This document is the contract for this checkout.** For released behaviour,
+see the [changelog](../CHANGELOG.md). Where the code and this file disagree, one of them is a bug — decide
 which, and fix that one, in the same change. A behaviour change that does not
 amend this file has not finished.
 
@@ -393,7 +393,7 @@ are unix seconds. 29 routes (27 + 2 health); routes 23–29 are AI review's
 |---|---|---|---|---|---|
 | 1 | GET | `/health/live` | — | `{status:"ok"}` | Docker HEALTHCHECK, install.sh — unchanged |
 | 2 | GET | `/health/ready` | — | `{status, subsystems{storage,policy,dns_listeners}}` 503 until all | ci.yml, verify-install.sh — unchanged; policy ready once ANY policy (even empty) is installed |
-| 3 | GET | `/api/v1/overview` | — | `{protection:{paused_until:int\|null}, runtime:{queries_total,blocked_total,cache_hits_total,cache_expired_total,stale_served_total,upstream_failures_total,cname_blocks_total,dropped_total,log_dropped_total,cache_hit_latency_avg_ns,cache_miss_latency_avg_ns}, last_24h:{queries,blocked,per_hour:[24×{hour,queries,blocked}],active_clients,named_devices,unnamed_clients}, lists:{enabled,total,rules_loaded,last_ok_at:int\|null,downloaded:bool}, top_blocked:[10×{domain,count}], top_queried:[10×{domain,count}], connect:{targets:[string],port:int}}` | Polled every 5 s. `last_24h`/`active_clients` read `query_stats_hourly`; `top_*` scan `query_log` once per 60 s (memoized); `connect.targets` = `COGWHEEL_SERVER__ADVERTISED_DNS_TARGETS` else `hostname -I`. Also `ai:{state, applying, applied_block, applied_allow}`, from memory alone (atomics and the live `AiList`'s O(1) counts) |
+| 3 | GET | `/api/v1/overview` | — | `{protection:{paused_until:int\|null}, runtime:{queries_total,blocked_total,cache_hits_total,cache_expired_total,stale_served_total,upstream_failures_total,cname_blocks_total,dropped_total,log_dropped_total,cache_hit_latency_avg_ns,cache_miss_latency_avg_ns}, last_24h:{queries,blocked,per_hour:[24×{hour,queries,blocked}],active_clients,named_devices,unnamed_clients}, lists:{enabled,total,rules_loaded,last_ok_at:int\|null,downloaded:bool}, top_blocked:[10×{domain,count}], top_queried:[10×{domain,count}], connect:{targets:[string],port:int}}` | Polled every 5 s. `last_24h`/`active_clients` read `query_stats_hourly`; `top_*` scan `query_log` once per 60 s (memoized); `connect.targets` = `COGWHEEL_SERVER__ADVERTISED_DNS_TARGETS` else the specific UDP bind address, falling back to `hostname -I` for a wildcard bind. Also `ai:{state, applying, applied_block, applied_allow}`, from memory alone (atomics and the live `AiList`'s O(1) counts) |
 | 4 | POST | `/api/v1/runtime/pause` | `{minutes:u32}` (1..=1440) | `{paused_until}` | AtomicU64 + `settings.pause_until`; survives restart |
 | 5 | POST | `/api/v1/runtime/resume` | — | `{paused_until:null}` | |
 | 6 | GET | `/api/v1/queries` | `?limit=200(max 1000)&before=<id>&client=<ip>&unnamed=true&blocked=true\|false&q=<substr>` | `{rows:[{id,ts,client,device_id\|null,device_name\|null,domain,qtype,blocked,reason,list\|null}], next_before:int\|null, logging:bool}` | Keyset newest-first; LEFT JOIN devices ON ip_address = client so renames relabel history; `logging=false` when HISTORY_DAYS=0 |
@@ -485,92 +485,65 @@ the house is ADR 0002. What the API is held to:
 
 ## 4 UI pages
 
-Shell: reuse the approved Shark UI shell — `AppLayout` with `AppSidebar` (one
-`<nav aria-label="Main">` of five entries with no group label, inside an
-`<aside>`; the "Appliance" group, `SidebarSeparator` and `SECONDARY_NAV`
-removed). Under the nav, `ProtectionPanel`: the protection status line with the
-enabled-list count, then "Pause for" 5 / 15 / 60 min, each confirmed through
-`ConfirmDialog`; while paused, a yellow-tinted block with the countdown and
-"Resume protection" (not confirmed). On the icon rail the mark tile carries a
-status dot and one button resumes, or opens the three durations. The footer
-keeps `ThemeToggle`. The top bar (`<header>`, holding `StaleBanner`) shows
-`ProtectionChip` — "Paused · 12:31 left" plus Resume — whenever the sidebar is
-collapsed or a phone drawer and the state is not Protected. One verb
-throughout: the answer, the panel, the chip, the toast and route 4 all call it
-pausing. `PageShell/PageHeader/PageSections`, `SectionCard` (24 px gutters, no
-accent strips, title rendered as an `h2`), `StatTile`, `DataTable` (with the
-container-query `hideBelow`/`stackBelow`; when rows open, the primary cell is a
-real `<button>`; `NarrowRow` for the stacked form), `ConfirmDialog`,
-`TextField/SelectField/FieldRow`, `StatusPill`/`StatusChip`, `IconButton`,
-`EmptyState/ErrorState/LoadingSkeleton/NoticeBanner`, `StaleBanner`, `Toaster`,
-`ErrorBoundary`. ⌘1–⌘5 on Apple platforms only — off the Mac Ctrl/Alt + digit
-are the browser's tab shortcuts, so nothing is bound and no hint is printed —
-and `/` focus-search; the shortcuts dialog and its `?` handler are deleted.
-Black/white neutrals, red/green/yellow-400 status only (the five `--chart-*`
-tokens are deleted). `nav.ts`: five `PRIMARY_NAV` entries (Overview `/`,
-Activity `/activity`, Devices `/devices`, Lists `/lists`, Settings `/settings`).
+The five [routes](../apps/cogwheel-web/src/lib/nav.ts) share a responsive
+sidebar with an icon rail, a modal phone drawer and a theme selector.
+[Dashboard design](DESIGN.md) defines the surface tokens, spacing, layout,
+semantics, keyboard model and accessibility checks. Keep the pause controls
+available at each width when Overview is current. A pause requires confirmation
+and applies to all devices for 5, 15 or 60 minutes. Resume is immediate.
 
-Data provider: snapshot = `{overview, settings, lists, devices, rules}`, held in
-an external store and read per field (`useSnapshot(field)`), so a poll that
-changes `overview` re-renders only its readers and an identical response writes
-nothing; `FULL_LOADERS` = all five; `LIVE_FIELDS` = `overview` only (5 s,
-visible tab); localStorage cache keys kept; `mutate()` unchanged.
+The [provider](../apps/cogwheel-web/src/data/provider.tsx) loads five fields
+(`overview`, `settings`, `lists`, `devices`, `rules`) and stores their last successful
+values in the browser. Components subscribe by field. Healthy foreground tabs
+poll Overview every five seconds. Failed fields join that poll until they
+recover. Identical payloads avoid a snapshot update but still count as a
+successful read. A persistent banner identifies affected reads, shows the last
+known update time when available and offers Retry. Reload requests all five.
+
+Quick rules from Overview and Activity read the target scope before writing.
+The UI can undo a new rule or restore the previous decision. It rechecks the
+current rule before undoing and refuses if a subsequent change is visible.
+The read and write are separate API calls, so simultaneous edits from different
+clients can still race.
 
 ### `/` Overview
-- Counts render in one format everywhere in the product: grouped digits from
-  `formatCount`, never abbreviated. A tile does not shorten what a sentence
-  spells out.
-- First, the answer: an `h2` with a status dot, one supporting sentence and at
-  most one action, in this order of precedence — "Cogwheel is not answering"
-  with "Try again" (red tint); "Protection is paused · mm:ss left" with "Resume
-  protection" (yellow tint); "Lookups are failing" with "See the upstream"
-  (red tint; `upstream_failures_total` rose by at least 3 and by at least half
-  of the cache misses over the last minute of polls); "No blocklists yet" / "Every blocklist is switched off" with
-  "Go to Lists"; "Your blocklists have not downloaded yet" with "Refresh
-  lists" (`list-refresh-all`, the Lists key); "Cogwheel is ready · no device is
-  using it yet" (neutral); "Your household is protected · N blocked in the last
-  24 hours" (green) with "Every device using Cogwheel is filtered except
-  <unfiltered devices>." read from `devices`. No page-level Refresh lists; no
-  page description.
-- When `last_24h.queries = 0`: the answer, "Connect your devices", then one line
-  standing in for the chart and the top names. When nothing has ever loaded
-  (no answer, no cache): the answer alone.
-- StatTile row (4, container queries: 1 / 2 from 18rem / 4 from 48rem):
-  **Queries (24 h)** with hint "N since this process started" (suppressed at
-  zero and when it equals the 24-hour count), **Blocked (24 h)** with "% of
-  queries", **Devices seen (24 h)** value = `active_clients`, delta "N named · M
-  unnamed" (link to /devices), **Blocklists** (enabled, or "n of m on"; "N rules
-  loaded"; "Updated <relative>" / "Not downloaded yet").
-- SectionCard "Queries by hour": 24 bars of plain `div`s from `per_hour` —
-  blocked stacked in neutral-900 / dark neutral-100 over answered in
-  neutral-300 / dark neutral-600; no library — in a `<figure>` whose sr-only
-  caption is the busiest hour and the day's share blocked. The strip is one
-  `role="slider"` over the hours (arrows, PageUp/PageDown by 6, Home/End; hover
-  or drag to read); a readout above it prints the hovered or selected hour, else
-  the busiest. Axis labels every 6 h in the reader's clock convention.
-- SectionCard "Top blocked" / "Top queried" side by side from 56rem of
-  container, 10 rows, mono domain (wrapping before a dot) + count; row action
-  menu: "Allow for everyone" / "Block for everyone" → POST /rules; "Why?" →
-  GET /check for the household, then for each filtering device whose rules
-  cover the name, and (when the household blocks it) each device on a narrower
-  set of lists; answered inline in a `NoticeBanner` with "Show in Activity"
-  (`/activity?q=<domain>`, plus `&verdict=blocked` from Top blocked). Each
-  card's ten row menus are one tab stop, as on Activity.
-  For Top blocked a name every scope now allows also gets its last block from
-  the log. A cleared or disabled log with traffic replaces both cards with one
-  line saying which.
-- SectionCard "Connect your devices": one row per `connect.targets` in 18 px
-  mono with "IPv4 · port 53" / "IPv6 · port 53" under it and a copy
-  `IconButton`; the three platform hints as a hairline-divided list.
+
+- The heading and supporting text describe the appliance now. Distinguish
+  initial load, missing or stale Overview, pause, upstream failures, missing
+  or disabled lists, lists awaiting download, ready without traffic, active
+  filtering with incomplete device data and verified household coverage.
+  Show known exceptions. Never present cached protection as current.
+- With no traffic, show **Connect your devices** and a short explanation
+  of when the chart appears. Until the first successful load, avoid fabricated
+  zero counts and addresses.
+- With traffic, show the last 24 hours of blocked queries and their share,
+  plus an hourly chart with the total and a separate since-restart count
+  when useful. Use locale-aware grouped digits. Links open blocked or all
+  queries in Activity.
+- The chart has one stacked bar per hour with a legend for blocked and
+  answered. Its caption summarizes the busiest hour and blocked share.
+  One slider exposes the hour and both counts. Use arrows, Page Up/Down
+  by six hours, Home/End, hover or drag. Label every sixth hour in local time.
+- Summarize active devices, enabled blocklists, rules loaded, last update and
+  the advertised DNS address. Expand **DNS server** for all targets, the port
+  and setup guidance. Loopback and custom ports have separate instructions.
+  Copy the address alone and keep it selectable if clipboard access fails.
+- **Top blocked** and **Top queried** show up to ten names, counts and
+  relative bars. The menus within each ranking share one tab stop. They
+  can change a household rule or open **Why?**. An explanation checks the
+  household, relevant device overrides and narrower list selections, and
+  can show the last recorded block when all scopes now allow the domain.
+  The Activity link filters by the domain and, for Top blocked, the verdict.
+  Distinguish disabled logging from empty rankings that may still be refreshing.
 
 ### `/activity` Activity
 - Filter bar: search `TextField` "Domain contains" (the `/` target), Device
   select (All devices / each named device / Unnamed devices), Verdict segment
-  (All / Blocked / Allowed). Below `sm`, Device and Verdict fold behind a
+  (All / Blocked / Allowed). Below 42rem of available space, Device and Verdict fold behind a
   "Filters" disclosure that counts the active ones. The three are in the URL
   (`?q=`, `?verdict=`, `?client=<ip>|unnamed`), read on open and kept in step
   with `replace`.
-- Live line above the list, fixed height: the **Live** switch, the stream's
+- The responsive live line above the list groups the **Live** switch, the stream's
   state in words (connecting / connected / holding / reconnecting / paused) and
   "Show N new". The stream (SSE, frames batched every 250 ms) stays connected
   while the screen is open; Live off holds every arriving row instead of
@@ -579,11 +552,11 @@ visible tab); localStorage cache keys kept; `mutate()` unchanged.
   still), the newest row is scrolled out of sight, or the tab is hidden. Up to
   500 are held and the rest counted; on release past that, with logging on, the
   first page is re-read. An sr-only polite line reports the count every 20 s.
-- One `DataTable`: Time, Domain (mono), Device (name, else IP with a muted
+- One `DataTable`: Domain (mono), Device (name, else IP with a muted
   "unnamed" tag), Verdict (`StatusPill` "Blocked" = bad; "Allowed" as a plain
   muted word, because colour marks the exception) + reason text ("oisd small",
   "device rule", "household rule", "protected", "CNAME → x", "paused",
-  "unfiltered"), and an actions column. Row menu, grouped by scope with a rule
+  "unfiltered"), Time, and an actions column. Row menu, grouped by scope with a rule
   between groups: Allow/Block for everyone | Allow/Block on <device>, or Name
   this device… (unnamed → Devices with `?ip=`) | Why?. The fifty row menus are one tab stop with a roving tabindex (arrows,
   PageUp/PageDown by 10, Home/End).
@@ -611,11 +584,9 @@ visible tab); localStorage cache keys kept; `mutate()` unchanged.
   Filtering (a `Status` dot plus a word — On with the neutral dot; Off, or
   No lists when filtering is on but no chosen list is enabled, with the yellow
   dot), Lists ("All" / "n of m" / "None"), Rules (count), Queries / Blocked
-  (24 h), Last seen. It sheds columns on its own container width, not the
-  viewport's — Rules first, then Lists and Last seen together — and below `md`
-  becomes a purpose-built `NarrowRow`: name and IP, then filtering state, list
-  selection, rule count and the 24-hour counts, with no card border inside the
-  section card's own.
+  (24 h), Last seen. As the container narrows it drops Last seen, Rules
+  and Lists in that order. Below `lg`, a stacked row preserves the name,
+  full IP, filtering state, list selection, rule count and 24-hour counts.
 - **Form card** below it ("Add device" / "Edit <name>"), a real `<form>` with
   inline errors: Name, IP address (validated; malformed only once the field is
   left; an address already used names its device), **Filtering** switch ("Off:
@@ -634,7 +605,7 @@ visible tab); localStorage cache keys kept; `mutate()` unchanged.
   Last seen, "Name this device" → prefills the form (`?ip=` also honoured).
 
 ### `/lists` Lists
-- Page header action "Refresh all" with a `title` naming its cost ("Takes up to
+- Subscribed lists header action "Refresh all" with a `title` naming its cost ("Takes up to
   a minute"); the card's busy rule shows while it runs.
 - SectionCard **Subscribed lists** (description "N of M enabled · N rules
   loaded", header action "Add a list"): table Name (with the URL under it, and a
@@ -690,11 +661,10 @@ visible tab); localStorage cache keys kept; `mutate()` unchanged.
   (plus a "cleartext" `NoticeBanner` at the top of the card), DoT / DoH
   "good" — block response mode, bind addresses, advertised targets + port;
   "Show the variable names" discloses the env var name under each value in mono;
-  footnote "Set via COGWHEEL_* in /etc/cogwheel/.env — the installer and Compose
-  both read it — or /etc/cogwheel/cogwheel.env for a native systemd install.
-  Restart afterwards." (`.env` is the Compose deployment's file and the one
-  scripts/install.sh writes; `cogwheel.env` belongs to
-  scripts/install-native.sh alone.)
+  the footer locates the Compose project's `.env` (installer default
+  `/etc/cogwheel/.env`) and `/etc/cogwheel/cogwheel.env` for the native
+  service. Apply Compose changes with `docker compose up -d` from the project
+  directory. Restart the service for systemd.
 - "Activity log": logging on/off, retention days, max rows, prune interval,
   database path and size, lists dir; "Clear log" button. Once AI review has been
   set up, its `ConfirmDialog` adds that the AI list forgets which websites its
@@ -910,7 +880,7 @@ invalid values fail startup.
 | `COGWHEEL_PROFILE` | `home` | `dev` (127.0.0.1:30080 / :30053) or `home` (0.0.0.0:8080 / :5353). `smb` is accepted as an alias of `home`. |
 | `COGWHEEL_SERVER__HTTP_BIND_ADDR` / `DNS_UDP_BIND_ADDR` / `DNS_TCP_BIND_ADDR` | per profile | unchanged |
 | `COGWHEEL_SERVER__ADVERTISED_DNS_PORT` | bound DNS port | in AppConfig |
-| `COGWHEEL_SERVER__ADVERTISED_DNS_TARGETS` | empty → `hostname -I` | install.sh fills it in |
+| `COGWHEEL_SERVER__ADVERTISED_DNS_TARGETS` | empty → specific DNS bind address or `hostname -I` for a wildcard bind | install.sh fills it in |
 | `COGWHEEL_STORAGE__DATABASE_URL` | `sqlite://data/cogwheel.db` | `lists/` body cache lives beside it |
 | `COGWHEEL_UPSTREAM__SERVERS` | `1.1.1.1:53,1.0.0.1:53` | udp / `tls://ip#name` / `https://ip#name/path` |
 | `COGWHEEL_BLOCKING__MODE` | `null_ip` | `null_ip\|nxdomain\|nodata\|refused` |

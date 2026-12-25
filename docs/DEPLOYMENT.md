@@ -1,18 +1,14 @@
 # Deploying Cogwheel
 
-The operator's manual: installing, networking, upgrading, rolling back, backing
-up and removing Cogwheel. If a command here does not work, that is a bug —
-please [open an issue](https://github.com/thekozugroup/Cogwheel-DNS/issues).
+For first-time installation, start with the [quick start](QUICKSTART.md).
+This guide covers network setup, configuration, verification, backups and upgrades
+on 64-bit Linux. The standard installation uses UDP and TCP port 53 for DNS
+and TCP port 8080 for the local web interface.
 
-If you just want a filtered household and not the detail, start with
-**[the quick start](QUICKSTART.md)** instead; it is five minutes of attention
-and covers every host. This file is what you read
-when something here has to be decided rather than accepted.
-
-Cogwheel is a DNS filtering appliance. It binds port 53, answers queries for
-every device on your network, and serves a web control plane on port 8080. The
-reference target is a **Raspberry Pi 5 running 64-bit Raspberry Pi OS**, but any
-64-bit Linux host (`x86_64` or `aarch64`) works.
+> [!WARNING]
+> The dashboard and API have no login. Restrict access to trusted devices.
+> Anyone who reaches the service can view DNS history and change filtering.
+> Keep both services off the public internet. Read [Security](../SECURITY.md).
 
 ---
 
@@ -42,9 +38,9 @@ reference target is a **Raspberry Pi 5 running 64-bit Raspberry Pi OS**, but any
 | Needs Docker | yes | yes | no |
 | Config lives in | `/etc/cogwheel/.env` (generated, then yours) | `.env` (yours to edit) | `/etc/cogwheel/cogwheel.env` (yours to edit) |
 | Handles the port-53 conflict | automatically | you run one command | automatically |
-| Upgrade | `docker compose pull && up -d` | `docker compose pull && up -d` | rebuild and re-run |
+| Upgrade | `docker compose pull && docker compose up -d` | `docker compose pull && docker compose up -d` | rebuild and re-run |
 
-The first two rows differ only in who wrote the Compose project. The installer
+The first two methods differ only in who wrote the Compose project. The installer
 writes one to `/etc/cogwheel` and then steps out of the update path entirely, so
 **both Compose installs upgrade with the same two commands** —
 [§10](#10-upgrades-and-rollback). A native install is rebuilt instead, and
@@ -67,7 +63,7 @@ for updates*, and the post-upgrade check runs inside the container.
 
 - 64-bit Linux, `x86_64` or `aarch64`. 32-bit ARM is not a published target —
   on a Raspberry Pi, install the 64-bit OS.
-- Docker 24+ (for the first two methods).
+- Docker 24+ and Compose v2.24+ for the installer and Compose paths.
 - Root, because binding port 53 and editing resolver configuration both need it.
 - ~200 MB of disk for the image, plus room for the database.
 
@@ -75,19 +71,19 @@ for updates*, and the post-upgrade check runs inside the container.
 
 ## 2. The one-line installer
 
-On the machine that will run Cogwheel:
+On the Linux host, start in a new directory. Download the installer, inspect it
+and preview the Compose configuration without changing the resolver.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/thekozugroup/Cogwheel-DNS/main/scripts/install.sh | sudo sh
+curl -fsSL https://raw.githubusercontent.com/thekozugroup/Cogwheel-DNS/main/scripts/install.sh -o install.sh
+less install.sh
+sh install.sh --print-compose
 ```
 
-Or from a checkout:
-
-```sh
-sudo ./scripts/install.sh
-```
-
-The installer:
+The installer may disable the `systemd-resolved` stub listener and repair
+`/etc/resolv.conf` to free port 53. When ready, run `sudo sh install.sh`. From
+a checkout, use `sudo ./scripts/install.sh` instead. The installer pulls the
+published image and performs these steps.
 
 1. Checks the OS, the CPU architecture and that Docker is running.
 2. Finds whatever owns port 53 and resolves it — see
@@ -104,7 +100,7 @@ and a fresh install removes the container and undoes the resolver changes, so
 the host is left exactly as it was found. Your data volume is never deleted
 automatically.
 
-What it leaves on the host, all of it under `/etc/cogwheel`:
+The installer writes the following project files under `/etc/cogwheel`.
 
 | Path | What it is |
 |---|---|
@@ -119,15 +115,16 @@ The data volume is `cogwheel-data`, named explicitly in both compose files so a
 host installed before the Compose rewrite keeps its database rather than
 silently starting empty beside an orphaned volume.
 
-Useful flags:
+Use `sh install.sh --help` to see the available options. Pass any needed
+options to a single install command.
 
-```sh
-sudo ./scripts/install.sh --help
-sudo ./scripts/install.sh --network bridge          # see §5
-sudo ./scripts/install.sh --upstream 9.9.9.9:53,149.112.112.112:53
-sudo ./scripts/install.sh --dns-port 5353           # do not take :53 at all
-sudo ./scripts/install.sh --uninstall               # see §12
-```
+| Option | Purpose |
+| --- | --- |
+| `--network bridge` | Use [bridge networking](#5-networking-host-vs-bridge-and-why-it-decides-a-feature). Check the effect on device identification first. |
+| `--upstream 9.9.9.9:53,149.112.112.112:53` | Choose upstream resolvers. |
+| `--dns-port 5353` | Use an alternate port for clients that can specify one. Most routers and phones expect port 53. |
+
+To remove an installation, [restore client DNS first](#12-uninstall).
 
 ---
 
@@ -175,41 +172,47 @@ it — the choice determines whether per-device rules and list selection work.
 
 ## 4. Native install with systemd
 
-For hosts where you do not want Docker at all.
+Use a 64-bit Linux systemd host with `sudo`, Git and either curl or wget for
+the health check. Source builds need the pinned Rust toolchain via rustup,
+a C compiler, Node.js 22 and npm. Build as your normal user and install the
+result with `--skip-build`. A first Rust build can take 20–40 minutes on a Pi.
 
 ```sh
 git clone https://github.com/thekozugroup/Cogwheel-DNS.git
 cd Cogwheel-DNS
-sudo ./scripts/install-native.sh
+cargo build --release --locked -p cogwheel-server
+npm --prefix apps/cogwheel-web ci
+npm --prefix apps/cogwheel-web run build
+sudo ./scripts/install-native.sh --skip-build
 ```
 
-This builds the server and the web app from source (slow on a Pi — expect
-20-40 minutes for a cold Rust build), creates a `cogwheel` system user, resolves
-the port-53 conflict, and installs
-[`deploy/cogwheel.service`](../deploy/cogwheel.service).
+Running the installer without `--skip-build` compiles as root and requires
+both Cargo and npm on root's PATH. The installer creates the `cogwheel`
+system user, handles port 53 and installs the
+[systemd unit](../deploy/cogwheel.service).
 
-To skip the build and use a published release artifact instead — this is the
-whole thing, copy-pasteable, and it works out the current version for you:
+### Use a release archive
+
+This path needs no Rust or Node installation. From a **fresh checkout** on the
+target architecture, use the [latest release](https://github.com/thekozugroup/Cogwheel-DNS/releases/latest).
+Choose the archive matching `uname -m` (`aarch64` or `x86_64`). The commands
+below download the archive and the matching checksum file and verify the
+download before installation. They require curl and GNU `sha256sum`.
 
 ```sh
-VERSION=$(curl -fsSL https://api.github.com/repos/thekozugroup/Cogwheel-DNS/releases/latest |
-          sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p')
-[ -n "$VERSION" ] || { echo 'No published release yet — build from source above.'; exit 1; }
-
-TARBALL="cogwheel-${VERSION}-$(uname -m)-unknown-linux-gnu.tar.gz"
-curl -fsSLO "https://github.com/thekozugroup/Cogwheel-DNS/releases/download/v${VERSION}/${TARBALL}"
-sudo ./scripts/install-native.sh --tarball "${TARBALL}"
+(
+  set -eu
+  VERSION=$(curl -fsSL https://api.github.com/repos/thekozugroup/Cogwheel-DNS/releases/latest |
+            sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p')
+  [ -n "$VERSION" ] || { echo 'Could not determine the latest release.'; exit 1; }
+  TARBALL="cogwheel-${VERSION}-$(uname -m)-unknown-linux-gnu.tar.gz"
+  BASE="https://github.com/thekozugroup/Cogwheel-DNS/releases/download/v${VERSION}"
+  curl -fSLO "${BASE}/${TARBALL}"
+  curl -fSLO "${BASE}/SHA256SUMS"
+  awk -v file="$TARBALL" '$2 == file' SHA256SUMS | sha256sum -c -
+  sudo ./scripts/install-native.sh --tarball "$TARBALL"
+)
 ```
-
-The guard on the second line is not decoration. With no release published, the
-API returns 404, `VERSION` comes out empty, and the line after it cheerfully
-builds `cogwheel--x86_64-unknown-linux-gnu.tar.gz` — a filename with a hole in
-it, which `curl` then fails to download for a reason that has nothing to do with
-the real problem. One sentence beats one 404.
-
-`uname -m` reports `aarch64` on 64-bit Raspberry Pi OS and `x86_64` on a PC,
-which are exactly the two names used in the asset filenames. If it prints
-`armv7l` you are on a 32-bit OS and there is no build for it — see §2.
 
 What gets installed:
 
@@ -303,32 +306,27 @@ container isolation.
 
 ## 6. Pointing your router at Cogwheel
 
-Set DNS **on the router**, in its DHCP settings, not on each device. That way
-every client — including ones you cannot configure, like a TV or a games
-console — is covered automatically.
+First [test the resolver on one device](QUICKSTART.md#connect-your-first-device).
+If you only need per-device filtering, you can stop there.
 
-1. Find the addresses Cogwheel is advertising. The installer prints them, the
-   Overview page shows them, and the API returns them:
+1. Reserve a stable address for the host. Open **Overview → Connect your devices**,
+   or expand **DNS server** on a busy appliance. Confirm that this address is
+   reachable from the clients that will use it.
+2. Save the current DNS values and any per-device overrides so you can restore them.
+3. In the router's **DHCP / LAN → DNS servers** settings, enter the tested IP
+   address. Clients can choose any advertised resolver, so an additional public
+   resolver can bypass filtering.
+4. Check IPv6 DNS announcements. The default Docker listener is IPv4. To use
+   IPv6 DNS, first configure a reachable listener and verify UDP and TCP answers
+   on that address from another device. A client with a separate IPv6 resolver
+   can bypass an IPv4-only setting.
+5. Renew a client lease, visit a new site and check its entry in Activity.
+   Also check browsers and devices that use their own encrypted DNS.
 
-   ```sh
-   curl -s http://<cogwheel-host>:8080/api/v1/overview | grep -o '"connect":{[^}]*}'
-   ```
-
-2. Give the Pi a **static address or a DHCP reservation** first. If its address
-   changes, DNS stops working for the whole house.
-
-3. In your router: *DHCP / LAN → DNS servers* → enter the Cogwheel address.
-   Remove any other entries, or clients will silently use the other resolver
-   and bypass filtering.
-
-4. **On a dual-stack network, set the IPv6 address too.** A client with an IPv6
-   resolver configured will happily ignore an IPv4-only DNS setting. This is the
-   single most common reason people think filtering "randomly stops working".
-
-5. Renew leases (or reboot clients) so they pick up the new setting.
-
-If your router will not let you change DNS, set it per-device instead, or have
-the router hand out Cogwheel's address as the gateway's DNS forwarder.
+If the router cannot distribute a DNS address, set it on individual devices.
+A router forwarding on behalf of every device may hide client identities.
+If name resolution stops working, restore the saved values and renew leases
+before troubleshooting the appliance.
 
 ---
 
@@ -753,8 +751,13 @@ on. Read the card's status line on Lists:
 
 ## 9. Configuration reference
 
-Every variable is read by the server itself. Names are exact — a typo is
-silently ignored rather than reported.
+Edit `/etc/cogwheel/.env` after the installer, the project's `.env` for Compose,
+`/etc/cogwheel/cogwheel.env` for systemd, or the container template on Unraid.
+Review the [annotated example](../.env.example). Names must match exactly.
+
+To apply changes, run `docker compose up -d` from the directory holding the
+Compose file, `sudo systemctl restart cogwheel` for a native deployment, or
+**Apply** on Unraid. Verify the effective configuration on **Settings**.
 
 | Variable | Default (`home` profile) | Notes |
 |---|---|---|
@@ -763,7 +766,7 @@ silently ignored rather than reported.
 | `COGWHEEL_SERVER__DNS_UDP_BIND_ADDR` | `0.0.0.0:5353` | The image overrides this to `:53`. |
 | `COGWHEEL_SERVER__DNS_TCP_BIND_ADDR` | `0.0.0.0:5353` | Keep in step with UDP. |
 | `COGWHEEL_SERVER__ADVERTISED_DNS_PORT` | bound DNS port | The port *clients* use. Stays `53` behind a port mapping. |
-| `COGWHEEL_SERVER__ADVERTISED_DNS_TARGETS` | *(empty, falls back to `hostname -I`)* | Comma-separated addresses shown to users. The installers fill this in from the host's interfaces. |
+| `COGWHEEL_SERVER__ADVERTISED_DNS_TARGETS` | *(empty)* | Comma-separated addresses shown to users. The installer fills these in. If unset, Overview shows the specific DNS bind address or discovers host addresses with `hostname -I` for a wildcard listener. |
 | `COGWHEEL_STORAGE__DATABASE_URL` | `sqlite://data/cogwheel.db` | `sqlite://` is stripped. Use an absolute path. |
 | `COGWHEEL_UPSTREAM__SERVERS` | `1.1.1.1:53,1.0.0.1:53` | Comma-separated. `ip:port` is cleartext (UDP+TCP); `tls://ip#certname` is DNS-over-TLS and `https://ip#certname` is DNS-over-HTTPS. See [§9.1](#91-encrypting-queries-to-the-upstream-resolver). |
 | `COGWHEEL_UPDATER__REFRESH_INTERVAL_SECS` | `86400` (`3600` in `dev`) | Floored at 300 s; a list that is currently failing retries every 300 s regardless of this setting. |
@@ -1056,8 +1059,11 @@ digest to compare: rebuild it under the same name
 **Native**, from the checkout you installed from:
 
 ```sh
-git pull
-sudo ./scripts/install-native.sh
+git pull --ff-only
+cargo build --release --locked -p cogwheel-server
+npm --prefix apps/cogwheel-web ci
+npm --prefix apps/cogwheel-web run build
+sudo ./scripts/install-native.sh --skip-build
 ```
 
 Or, installed from a release tarball, fetch the newer one and pass it with
@@ -1368,92 +1374,73 @@ more than getting the old version back, take a copy of the current
 
 ## 12. Uninstall
 
-**Installer / Compose:**
+**Restore the previous DNS settings first.** Change the router's DHCP settings
+and any manual device overrides, renew client leases and confirm that clients
+resolve names without Cogwheel. [Back up your data](#11-backup-and-restore)
+before removing the service.
 
-```sh
-sudo ./scripts/install.sh --uninstall            # keeps your data volume
-sudo ./scripts/install.sh --uninstall --purge    # deletes it too
-```
+Choose the path matching the installation. These commands keep the database.
 
-This removes the container, deletes
-`/etc/systemd/resolved.conf.d/10-cogwheel-stub-listener.conf`, restores
-`/etc/resolv.conf` to what it pointed at before (from
-`/etc/cogwheel/resolv.conf.pre-cogwheel`, or, if that backup is missing, by
-writing one naming the configured upstream servers), restarts
-`systemd-resolved`, and removes `/etc/cogwheel`. Only changes recorded in
-`/etc/cogwheel/install-state` are reversed — nothing else on the host is
-touched.
+| Installation | Command |
+| --- | --- |
+| Installer | `sudo /etc/cogwheel/install.sh --uninstall` |
+| Compose from a clone | `docker compose down` from the project directory |
+| Native systemd | `sudo ./scripts/install-native.sh --uninstall` from the checkout |
+| Unraid | Stop and remove the container in the Docker tab. Keep the data volume or appdata directory. |
 
-If you installed with `--container`/`--volume`, pass the same flags to
-`--uninstall`.
+After a native uninstall, check the output. If it warns that Cogwheel still
+has the `systemd-resolved` stub disabled, follow the printed
+`scripts/install.sh --uninstall` command from the same checkout to restore it.
+The native uninstaller removes the service but leaves this step to you.
 
-For a pure Compose deployment:
+If you ran `scripts/install.sh --fix-port-53` for a Compose project, run
+`sudo sh scripts/install.sh --uninstall` from that checkout after bringing it
+down to reverse the recorded resolver changes. If you supplied custom
+`--container` or `--volume` values to the installer, use the same values for removal.
 
-```sh
-docker compose down                              # keeps the volume
-docker compose down -v                           # deletes it
-sudo ./scripts/install.sh --uninstall            # revert the resolver changes
-```
+The installer uses `/etc/cogwheel/install-state` to reverse its own host changes.
+These may include removing the resolved drop-in, restoring `/etc/resolv.conf`
+from its saved copy, restarting `systemd-resolved` and removing the project in
+`/etc/cogwheel`. Verify the host can still resolve with `getent hosts example.com`.
 
-**Native:**
-
-```sh
-sudo ./scripts/install-native.sh --uninstall
-sudo ./scripts/install-native.sh --uninstall --purge   # also removes /var/lib/cogwheel
-```
-
-Afterwards, confirm the host still resolves and remember to point your router's
-DNS back at something else:
-
-```sh
-getent hosts example.com
-```
+> [!CAUTION]
+> **Optional permanent data removal.** Only if you intend to erase the database,
+> add `--purge` to the relevant installer uninstall command, or use `docker compose down -v`
+> for a Compose project with a managed volume. Check the volume or bind mount
+> and your backup first. Native purge removes `/var/lib/cogwheel`.
 
 ---
 
 ## 13. Local development
 
-**[CONTRIBUTING.md](../CONTRIBUTING.md) is the full guide** — the pinned toolchain,
-the repository layout, what `scripts/verify.sh` runs and why it matches CI. This
-section is the two commands an operator wants when reproducing something
-locally.
+See [Contributing](../CONTRIBUTING.md) for the pinned toolchain and
+[the web guide](../apps/cogwheel-web/README.md) for the frontend. Start each
+terminal at the repository root. The development service uses loopback and
+unprivileged ports, so router settings can stay as they are.
 
-No Docker, no privileged ports, loopback only:
+In the first terminal, start the Rust service.
 
 ```sh
-COGWHEEL_PROFILE=dev cargo run -p cogwheel-server
+COGWHEEL_PROFILE=dev cargo run --locked -p cogwheel-server
 ```
 
-That binds `127.0.0.1:30080` for HTTP and `127.0.0.1:30053` for DNS:
+In the second terminal, verify the API and a DNS lookup, then start Vite.
 
 ```sh
-curl -s http://127.0.0.1:30080/health/live
+curl -fsS http://127.0.0.1:30080/health/ready
 dig @127.0.0.1 -p 30053 example.com +short
-```
-
-The web app with hot reload, which is a **separate server on `:5174`**:
-
-```sh
 cd apps/cogwheel-web
 npm ci
-npm run dev                      # http://localhost:5174
+npm run dev -- --host 127.0.0.1
 ```
 
-Vite proxies `/api` to `http://127.0.0.1:30080`, so the dev UI is same-origin
-and there is no CORS to configure. To point it at a real appliance instead:
+[The development dashboard](http://127.0.0.1:5174) uses hot reload and
+proxies `/api` to `http://127.0.0.1:30080`. To test the production bundle
+served by Rust, follow [Run from source](../README.md#run-from-source).
+The proxy can also target another appliance via `VITE_COGWHEEL_API_TARGET`.
+Any changes in the dashboard will apply to that appliance.
 
-```sh
-VITE_COGWHEEL_API_TARGET=http://cogwheel.local:8080 npm run dev
-```
-
-`http://localhost:30080` serves the *built* bundle from the Rust server, which
-is what an installed appliance does; `:5174` is the dev server. Both are useful;
-they are not the same thing.
-
-Before opening a pull request, run the same gate CI runs. That list lives in
-one place — [CONTRIBUTING.md § The checks](../CONTRIBUTING.md#the-checks) — rather
-than being restated here, because four copies of it is how they end up
-disagreeing with each other and with CI.
-
-[docs/RELEASING.md](RELEASING.md) covers how a release is cut and which
-image tag to track.
+Before opening a pull request, run the [local checks](../CONTRIBUTING.md#the-checks).
+The `--browser` option includes Chromium. CI also tests container images,
+deployment files and cross-compilation. [Releasing](RELEASING.md) covers
+publication and choosing an image tag.

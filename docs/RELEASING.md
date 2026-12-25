@@ -37,7 +37,7 @@ The full CI gate must pass on the exact commit before it is tagged.
 
 2. **Work through [Before a tag](../CONTRIBUTING.md#before-a-tag)** in
    CONTRIBUTING.md — the checks every tag needs, including that what Unraid
-   fetches from `main` actually parses, and the extra list for `v0.1.0`.
+   fetches from `main` actually parses.
 
 3. **Tag and push:**
 

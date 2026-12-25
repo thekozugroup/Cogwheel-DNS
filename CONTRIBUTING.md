@@ -19,34 +19,20 @@ that disagrees with it is a bug in one of the two.
 
 ## Setup
 
-You need **Rust 1.97.0** and **Node 22**.
+Use [rustup](https://rustup.rs/) for the Rust 1.97.0 toolchain pinned in
+[`rust-toolchain.toml`](rust-toolchain.toml). Use an up-to-date Node 22 release
+with npm for the [web app](apps/cogwheel-web/README.md). CI uses the same
+major version. The unit tests and development server run without Docker.
 
-The Rust version is not a suggestion. `rust-toolchain.toml` pins it, and
-`rustup` will install and select that exact toolchain the first time you run
-`cargo` in this directory — you do not have to do anything, but you do have to
-not fight it. The pin is load-bearing: with a floating `stable`, a Rust release
-adds new Clippy lints and CI turns red on a commit that changed nothing related
-to them, on a day nobody touched the repository. That happened here, and using
-`@stable` in CI instead of the pin is what made the workflow fail on eight
-consecutive commits.
-
-You do **not** need Docker to develop, and you do not need it to run the tests.
-
-```bash
+```sh
 git clone https://github.com/thekozugroup/Cogwheel-DNS.git
 cd Cogwheel-DNS
-
-cargo build                                  # installs the pinned toolchain on first run
+cargo build --locked
 npm --prefix apps/cogwheel-web ci
 ```
 
-`npm ci`, not `npm install` — the lockfile is the contract and CI installs from
-it.
-
-There is no `.env` to write. Everything is environment variables read by the
-server itself, the `dev` profile supplies loopback defaults for all of them, and
-[`.env.example`](.env.example) documents the full set with the reasoning behind
-each default. It is the best-written file in the repository; read it once.
+Use `npm ci` for a clean install from the committed lockfile. The following
+commands start in the repository root unless a section says otherwise.
 
 ---
 
@@ -109,26 +95,22 @@ Two things about that address, both of which have cost someone an afternoon:
 sh scripts/verify.sh
 ```
 
-**That script is the canonical list.** It runs what `.github/workflows/ci.yml`
-runs, in the order CI runs it, and every other document in the repository names
-the script rather than restating the commands — four copies is how they end up
-disagreeing with each other and with CI. `sh scripts/verify.sh --list` prints
-the commands, from the same code path that executes them, so you can lift one
-out and run it on its own.
+The [verification script](scripts/verify.sh) runs the local development checks.
+Use `sh scripts/verify.sh --list` to print their commands and `--keep-going` to
+see all failures in one run. With [Playwright Chromium](apps/cogwheel-web/README.md#check-a-change)
+installed, use `sh scripts/verify.sh --browser` to include the browser tests.
+[CI](.github/workflows/ci.yml) also exercises deployment files and container workflows.
 
-It stops at the first failure; `--keep-going` runs everything and reports at the
-end, which is what you want just before opening a pull request.
+Four tools can cause local checks to be marked **skipped**. Install
+[ShellCheck](https://www.shellcheck.net/) for the shell scripts and Docker
+with Buildx for the Dockerfile check. Install the Rust audit tools once.
 
-Three of the checks are not always available, and each one reports itself as
-**skipped** rather than passed. A skip is never a pass — CI has all three.
-
-```bash
-cargo install cargo-audit --locked    # the advisory scan
-cargo install cargo-deny --locked     # licences and duplicate dependencies
+```sh
+cargo install cargo-audit --locked
+cargo install cargo-deny --locked
 ```
 
-The third is `docker buildx build --check .`, which needs a Docker daemon CI has
-and a laptop may not.
+Report any skipped checks with your results.
 
 Three details in that list are the difference between a green local run and a
 red CI:
@@ -151,20 +133,15 @@ versions.
 
 ### About the tests
 
-**353 of them, and they are real** — no mocked resolver, no fake database, and
-no route to the internet: AI review is tested against a stub OpenRouter on
-loopback.
+The Rust workspace exercises the HTTP router, SQLite files, schema migrations,
+the DNS protocol, cache, policy precedence, list parsing and retention. AI
+review uses a stub OpenRouter service on loopback.
 
-| Crate | Tests | What they are |
-|---|---|---|
-| `cogwheel-server` | 218 | routes driven through the real router against a real SQLite file; AI review's units, its guard and handlers, and end to end against the stub |
-| `cogwheel-dns-core` | 48 | wire parsing, the cache and its TTL clamps, CNAME re-check, upstream selection, per-name invalidation |
-| `cogwheel-storage` | 46 | the schema, the v0→v1 upgrade and the v1→v2 step, paging, retention bounds, the AI list's table |
-| `cogwheel-policy` | 28 | the precedence order with the AI tier, the protected-suffix net, normalisation |
-| `cogwheel-lists` | 13 | the three list grammars, conditional GET, verification |
-
-The whole suite finishes in about seven seconds of test time, most of it the
-server's. There is no excuse for not running it.
+The web app includes Node tests for pure logic and browser tests for navigation,
+recovery, responsive layouts and accessibility. [Run the browser suite](apps/cogwheel-web/README.md#check-a-change)
+after changing the interface. It uses an isolated API fixture and the production
+bundle. For UI reviews, follow the [design checklist](docs/DESIGN.md#8-review-checklist)
+and capture screenshots with sample data.
 
 A new feature comes with tests. A bug fix comes with the test that fails without
 it. Two kinds of test in here are guards rather than coverage, and they fail on
@@ -182,41 +159,14 @@ If one of those fails, the fix is usually not the test.
 
 ## The repository
 
-```
-crates/cogwheel-policy    The rule model and `evaluate` — the eight-tier precedence,
-                          the 64-slot list bitmask, the exact-name AI list, domain
-                          normalisation, and the 21 protected suffixes. Pure: no
-                          I/O, no path dependencies. Everything that filters is
-                          built on this.
-crates/cogwheel-dns-core  The UDP and TCP listeners, request parsing, the TTL-aware
-                          response cache, CNAME uncloaking, upstream forwarding
-                          (cleartext, DoT, DoH), the pause switch, the counters.
-                          Depends on cogwheel-policy and nothing else.
-crates/cogwheel-lists     Fetching and parsing blocklists — `domains`, `hosts` and
-                          Adblock syntax — plus verification. Talks HTTP, so it is
-                          never on the DNS path.
-crates/cogwheel-storage   The SQLite schema, the guarded v0→v1 upgrade and the
-                          additive v1→v2 step, the repositories and the retention
-                          prune. Schema details stay inside it; nothing else writes
-                          SQL.
-apps/cogwheel-server      The composition root: configuration, the 29 routes, the
-                          response envelope, the readiness tracker, the refresh
-                          scheduler, the event stream, and the opt-in AI reviewer.
-                          The only crate that depends on all four libraries.
-apps/cogwheel-web         React 19 + Vite + Tailwind 4 on Shark UI. Five pages.
-                          Talks to the server only through `src/lib/api.ts`.
-docs/                     Quick start, deployment, architecture, design, releasing,
-                          and the spec that is the contract.
-scripts/                  verify.sh (the gate), install.sh, install-native.sh,
-                          verify-install.sh, check-update.sh, pi-acceptance.sh,
-                          and the bench harness.
-```
+The [repository layout](README.md#repository-layout) links each application,
+crate and operational directory. See the [web guide](apps/cogwheel-web/README.md)
+for the dashboard's component, route and data boundaries.
 
-Dependencies flow one way and the graph is deliberately small:
-`cogwheel-policy` knows about nothing, `cogwheel-dns-core` and `cogwheel-lists`
-know only about `cogwheel-policy`, `cogwheel-storage` knows about nothing, and
-the server composes all four. [ARCHITECTURE.md](docs/ARCHITECTURE.md) explains
-why, and a test enforces it.
+The server composes four Rust libraries. The DNS resolver and list compiler
+depend on the pure policy crate. Storage owns SQLite and migrations. See the
+[architecture guide](docs/ARCHITECTURE.md) and [crate boundaries](docs/adr/0001-crate-boundaries.md)
+before changing dependencies. Tests enforce the graph.
 
 ---
 
@@ -359,32 +309,6 @@ workflow publishes whatever it is given.
   PY
   ```
 
-### The first tag, `v0.1.0`, only
-
-Several statements in the tree are true today and become false the moment an
-image exists. They are honest, not placeholders, so they stay until the tag —
-and then they all go in the same commit that makes them wrong:
-
-- [ ] `CHANGELOG.md` — rename `## [Unreleased]` to `## [0.1.0] — <date>`, add
-      the link reference at the foot, and open a fresh empty `## [Unreleased]`.
-- [ ] `README.md` — delete the **Before the first release** block under
-      **Quick start**, and the sentence about `v0.1.0` in the Unraid paragraph.
-- [ ] `docs/QUICKSTART.md` — delete the **Before the first release** block, the
-      note at the top of **Unraid**, and the *Repository* sentence in its
-      step 3.
-- [ ] `docs/DEPLOYMENT.md` — delete the **Before the first release** block.
-- [ ] `docs/RELEASING.md` — delete the note at the top.
-- [ ] `deploy/unraid/cogwheel.xml` — delete the *BEFORE v0.1.0* paragraph from
-      the Overview.
-
-Then read every hit of
-
-```sh
-git grep -n -i -e 'v0\.1\.0' -e 'first release' -- README.md docs deploy
-```
-
-— each one still in the tree has to be true once the image exists.
-
 ---
 
 ## Where the contracts live
@@ -393,7 +317,7 @@ git grep -n -i -e 'v0\.1\.0' -e 'first release' -- README.md docs deploy
 |---|---|
 | [`docs/spec-dnsnet-plus-four.md`](docs/spec-dnsnet-plus-four.md) | **The contract.** Every route and its shape, the schema and its migration, the precedence order, the per-device model, the query log, the configuration surface. If the code and this file disagree, one of them is a bug — decide which, and fix that one. |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | How a query becomes an answer, why the crates are split where they are, and — §1 — what Cogwheel deliberately is not. Read §1 before proposing a feature. |
-| [`docs/DESIGN.md`](docs/DESIGN.md) | The visual contract: the palette and its three hues, the single gutter, the component set, the accessibility floor. **UI changes are reviewed against this.** |
+| [`docs/DESIGN.md`](docs/DESIGN.md) | The visual contract: surfaces and themes, components, responsive layout, keyboard behavior and accessibility checks. **UI changes are reviewed against this.** |
 | [`docs/adr/`](docs/adr/) | Decisions with reasons, kept because the reasoning is what is expensive to recover. |
 | [`.env.example`](.env.example) | Every environment variable, its default, and why that is the default. |
 

@@ -1,149 +1,136 @@
 # Using Cogwheel
 
-For everyone in the house, including the people who did not install it.
+[Setup](QUICKSTART.md) · [The five screens](#the-five-screens) · [Fix a broken site](#when-a-site-breaks) · [Privacy](#what-is-recorded-and-for-how-long)
 
-Cogwheel sits between your devices and the internet and answers the question
-*"what address is this name at?"*. When the name belongs to something on one of
-your blocklists, it answers with nothing, and the ad or tracker never loads. It
-is not a virus scanner and it is not a firewall; it just declines to look up
-certain names.
-
----
+Cogwheel answers DNS requests from devices on your network. It checks the
+requested domain against your policy before forwarding it to an upstream
+resolver. It can block a domain across a TV, a tablet and a laptop without
+installing a browser extension on any of them.
 
 ## Opening it
 
-`http://<the address of the Cogwheel machine>:8080`
+Open the web address the installer printed. A typical address is
+`http://192.168.1.10:8080`. Substitute the host and port used on your network.
+For standard DNS on port 53, use the host's IP address alone. A development
+instance that listens on `127.0.0.1:30053` can only be tested from its own host.
 
-Whoever installed it has that address — the installer prints it at the end, and
-it is the same address the router's DNS setting points at. It is a machine on
-your own network, so there is no account and no password, and it is not
-reachable from outside the house.
-
----
-
-## Four things, and everything is one of them
-
-- A **device** is a name you have given an address, so Activity says *"Kitchen
-  tablet"* instead of `192.168.1.20`. A device can also have filtering switched
-  off entirely, or be limited to a subset of the lists.
-- A **list** is a blocklist the appliance subscribes to by URL and re-downloads
-  on its own. Almost all of the blocking comes from lists.
-- A **rule** allows or blocks one name — for everyone, or for one device. **A
-  rule beats every list and the AI list**, and a name covers its subdomains.
-- The **AI list** is empty unless your household turns on AI review. It holds
-  the names a decision model judged differently from your lists — blocks they
-  missed, and allows that lift a list's block that broke a site — for exact
-  names only. It sits below your rules and above every list.
-  [AI review](#ai-review-if-your-household-turns-it-on) below says how it works.
-
----
+> [!WARNING]
+> There is no login. Anyone who can reach the dashboard can see query history
+> and change household settings. The operator needs to restrict access to
+> trusted devices. See the [security guide](../SECURITY.md).
 
 ## The five screens
 
-**Overview** — first, in one line, whether the household is protected right
-now, and when it is not, the one thing to press. Then how many queries were
-blocked, the top queried and top blocked names of the last day, and the exact
-addresses to put in a router.
+| Screen | What to do there |
+| --- | --- |
+| **Overview** | Check whether protection is active, paused or unverified. Open **DNS server** for setup instructions and addresses. On first use, **Connect your devices** is already open. |
+| **Activity** | Filter the live log by name, device or verdict. On a phone use **Filters** to show device and verdict. Bookmark a filtered view to reopen it later. |
+| **Devices** | Give an IP address a name. Select its lists, change filtering or set a rule just for that device. A DHCP reservation keeps the address stable. |
+| **Lists** | Manage subscribed lists, check a domain, add household rules and configure optional AI review. |
+| **Settings** | Inspect upstream servers, listener addresses, storage and log retention. Use **Clear log** to remove history. To change server settings, edit the [deployment environment](DEPLOYMENT.md#9-configuration-reference). |
 
-**Activity** — every query as it happens, with the device that asked and whether
-it was blocked. It stays live, but while you are reading or pointing at the
-list, new queries wait above it behind *Show N new* instead of pushing it down;
-turn *Live* off to hold everything. Filter by device, verdict or name; the
-filters are in the page's address, so a filtered log can be bookmarked or
-linked.
-Each row's menu can allow or block that name, name the device that asked, or
-answer **"Why?"** — which tells you exactly which rule or list decided.
+### Read Overview
 
-**Devices** — give an address a name so it shows up by name everywhere else, and
-optionally its own settings: filtering off, a chosen set of lists, and rules
-that apply to it alone.
+The blocked count and chart cover the last 24 hours, including any time
+protection was paused. The status below the count describes filtering now.
+The chart distinguishes blocked queries at the base from answered queries
+above. Hover, drag or focus the chart and use the arrow keys to read one hour.
+Home and End go to the first and last hours. The buttons at the top right of
+the panels open Activity with the appropriate filter.
 
-**Lists** — the blocklists (add one by how much it blocks — *Light*,
-*Balanced* or *Strict* — or any list by its address; turn it on or off, delete
-it, refresh now), the AI list and its set-up, your household allow/block rules
-alongside each device's own (adding or removing one can be undone from the
-notice that confirms it), and a box that answers what would happen to a name
-right now.
+The domain rankings come from the query log and can take about a minute to
+refresh. Clearing the log leaves the hourly counts intact. A warning above
+the page means some data could be missing or out of date. Select **Retry** to
+ask for new data. A browser that has lost contact cannot confirm whether DNS
+filtering is running.
 
-**Settings** — a read-only summary of what is stored. Upstream servers, bind
-addresses and retention are set by whoever runs the machine, in its environment
-file, so the page reports them rather than offering a control that would not
-stick. It shows AI review read-only too; AI review is set up on Lists, beside
-the AI list.
+### Read Activity
 
-The sidebar also shows whether protection is on and lets you **pause** it for
-5, 15 or 60 minutes, with a countdown; with the sidebar collapsed, or on a
-phone, a paused appliance says so in the bar along the top, with Resume beside
-it. The light/dark toggle is at the foot of the sidebar. On a Mac, `⌘` and a
-digit jumps between screens and `⌘B` folds the sidebar; `/` focuses the search
-box.
+![Activity log with a domain search, device and verdict filters, and the reason for each blocked lookup](assets/screenshot-activity.png)
 
----
+New queries wait while you read earlier rows. Select **Show … new** to catch up,
+or turn **Live** off to hold incoming rows. Open a row's menu for **Why?**
+or to allow or block that name. The device-specific actions appear once the
+address has a name. A connection through a shared router forwarder can hide
+individual clients.
+
+### Navigation and appearance
+
+The sidebar holds the five screens and the **Light**, **Dark** and **System**
+appearance choices. On a phone, open **Menu**. On a tablet, expand the narrow
+sidebar to see the labels and appearance controls.
+
+Use **Pause for** to suspend filtering for everyone for 5, 15 or 60 minutes.
+Confirm the duration in the dialog. A countdown shows the remaining time and
+**Resume** ends the pause early. Restarting the appliance preserves the timer.
+
+Press `/` to focus a screen's search box. On a Mac, `⌘1` through `⌘5` open
+the screens in sidebar order and `⌘B` toggles the sidebar. When a row menu
+button has focus, use the arrow keys to move between rows and Enter to open
+the menu. Escape closes it.
+
+## Which rule wins
+
+Cogwheel checks the following tiers in order. The first match decides the
+answer. Within one tier, an allow wins over a block.
+
+| Priority | Decision |
+| --- | --- |
+| 1 | A household pause or disabled device filtering bypasses filtering. |
+| 2 | A rule for this device allows or blocks a domain and its subdomains. |
+| 3 | A household rule applies to everyone still being filtered. |
+| 4 | The protected set keeps essential services reachable. |
+| 5 | An active AI verdict applies to the exact name. |
+| 6 | An exception in a subscribed list allows the request. |
+| 7 | A block in a subscribed list stops the request. |
+| 8 | With no match, the request is allowed. |
+
+For example, a household rule can block `example.org` while a device rule
+allows it for the living room TV. A list update cannot overrule either choice.
+Use **Lists → Check a domain** to inspect the current decision.
 
 ## Is it actually filtering my device?
 
-Only devices whose DNS goes through Cogwheel are filtered, and the reliable way
-to arrange that is once, on the router, in its DHCP settings — then every device
-is covered, including the ones you cannot configure.
+Open **Activity**, visit a new site on the device and look for the domain and
+client. If raw history is disabled, check the device's query counts. A cached
+page might make no DNS requests.
 
-If some things are filtered and others are not, the usual cause is **IPv6**: a
-device that has an IPv6 DNS server configured will ignore an IPv4-only setting
-entirely. Both addresses have to be set. Whoever runs the machine will find that
-in
-[DEPLOYMENT §6](DEPLOYMENT.md#6-pointing-your-router-at-cogwheel).
-
-The honest test is to open Activity and use the device in question. If its
-queries appear, it is going through Cogwheel.
-
----
+Browsers and devices with their own resolver can bypass Cogwheel. Check
+encrypted DNS settings and the DNS addresses supplied by DHCP and IPv6.
+Only advertise addresses that answer on your network. The default container
+listens on IPv4. See [router setup](DEPLOYMENT.md#6-pointing-your-router-at-cogwheel).
 
 ## Setting it up for the first time
 
-1. **Add a list.** *Light* (oisd small) is the right first subscription — it
-   blocks the large majority of advertising and breaks very little. *Balanced*
-   and *Strict* (HaGeZi Pro and Pro++) add trackers and malware, and break more
-   the stronger you go. A fresh install already subscribes to oisd small, so
-   this may be done.
-2. **Name the devices you care about**, on Devices.
-3. **Leave everything else alone.** The defaults are chosen for a household.
-
----
+1. Check **Lists** for a successful starter list download. A fresh install subscribes to oisd small.
+2. [Connect one device](QUICKSTART.md#connect-your-first-device) and check Activity.
+3. Name that device under **Devices**. Assign a custom list or device rule if it needs different filtering.
 
 ## When a site breaks
 
-DNS filtering breaks sites in two different ways and the fix is different, so
-find out which one you have before spending time on it.
+### 1. Pause and test
 
-### 1. Pause, and see
-
-Pause protection from the sidebar and reload the page.
-
-- **It works while paused** → something the site needs is on a blocklist.
-  Continue below.
-- **It still fails** → the problem is not Cogwheel. Resume protection and look
-  elsewhere.
-
-That is thirty seconds and it saves the wrong half of the work.
+A pause affects the entire household. Choose five minutes, confirm and reload
+the page. **Resume protection** after the test. If the site still fails, check
+connectivity and the upstream DNS service. If it works during the pause,
+look for the blocked request after resuming.
 
 ### 2. Find what was blocked
 
-Open **Activity**, set the verdict filter to *Blocked*, and reload the broken
-page. What the site needed will appear in the list — usually a login provider, a
-payment frame or a CDN that a blocklist maintainer included.
+Open **Activity**, choose **Blocked** and filter by the affected device.
+Reload the site with filtering active. Look for a login provider, payment
+service or other domain needed by the site. Open **Why?** on a matching row.
 
-Then, from that row's menu, either:
-
-- **Allow it** — for everyone, or just for that device. A rule beats every list
-  and the AI list, so this takes effect on the next query; you do not have to
-  wait for anything. That is also the fix when the row says *AI list*.
-- **Or turn off the list that supplied it**, on Lists, if it is causing more
-  trouble than it is worth. Switching from oisd big to oisd small fixes a lot of
-  this.
+Choose **Allow on** the named device to keep the exception narrow. Use
+**Allow for everyone** only if the household needs it. The confirmation
+offers **Undo**. To change a rule later, use **Lists** for a household
+rule or edit the relevant device on **Devices**.
 
 ### If a name still will not resolve after you allow it
 
-Your browser and your phone keep DNS caches of their own, and they do not know
-you just changed your mind. Reload harder, or give it a minute.
+Try the lookup again after the device's DNS cache expires. Check for an
+overriding device rule and make sure the browser is using Cogwheel. If the
+blocked name is an alias, read **Why?** to see where the query was redirected.
 
 ---
 
@@ -158,13 +145,14 @@ While it is on:
   of the site, or advertising and tracking? Each answer is block, allow, or
   leave it to your lists. An answer that agrees with your lists, or is unsure,
   changes nothing.
-- **The first visit is no different.** The model answers after the page has
-  loaded, never before, so a first visit is filtered by your lists alone. New
-  names are usually judged within a minute, and later visits use the answer. A
-  repeat visit sends nothing.
-- **What leaves the house.** The names, and the website that loaded them —
-  never which device asked — go to OpenRouter and the company that runs the
-  model. Turning AI review off stops that at once, and the AI list stops
+- **When the model answers.** Your existing policy handles the first lookup
+  of a new name. AI review runs after the page loads, usually within a minute.
+  Later visits reuse the answer. A domain can be sent again if a verdict
+  expires, is cleared, or needs rechecking after a list change or a visit from
+  another site. See the [review schedule](adr/0002-ai-review-tier.md).
+- **What leaves the house.** OpenRouter and the model provider receive the domain,
+  the inferred site and up to 24 other names from the same load. Cogwheel
+  omits device addresses and names. Turning AI review off stops that at once, and the AI list stops
   applying; it is kept, and applies again if review is turned back on.
 - **How you can tell.** A name the AI list decided says *AI list* in Activity,
   and **Why?** says what the model thought and how sure it was. That is the
@@ -225,17 +213,19 @@ someone made, and silently overruling it would be its own surprise.
 
 ## What is recorded, and for how long
 
-Cogwheel keeps a log of every name every device looked up, for **seven days** by
-default, along with hourly totals that outlive it. That is what makes Activity
-and the Overview charts work, and it is worth knowing it exists: on a shared
-network, anyone who can open the web UI can read what everyone else has been
-looking at.
+The default query log retains up to **seven days or 250,000 rows**, whichever
+limit is reached first. Anyone with dashboard access can see that history.
+Hourly totals remain available after raw rows expire.
 
-Whoever runs the machine can shorten that, or turn the per-query log off
-entirely while keeping the charts —
-`COGWHEEL_RETENTION__HISTORY_DAYS` in
-[DEPLOYMENT §9](DEPLOYMENT.md#9-configuration-reference). Turning the log off
-also switches AI review off and empties the AI list.
+On a shared computer, remember that the dashboard keeps a local copy of its
+last readings, including top domains, rules and device details. Filters can also
+appear in the address bar and browser history. [Clear site data and browsing
+history](../SECURITY.md) on each client when you need to remove those copies.
+
+Set `COGWHEEL_RETENTION__HISTORY_DAYS=0` and [apply the configuration](DEPLOYMENT.md#9-configuration-reference)
+to turn off raw logging. This also disables AI review and empties the AI list.
+To remove existing history manually, use **Clear log** on Activity or Settings
+and review the confirmation before proceeding.
 
 If AI review has been used, the AI list is a record too. It keeps its blocks and
 allows, and any name two websites disagreed about, for up to 90 days; the other
