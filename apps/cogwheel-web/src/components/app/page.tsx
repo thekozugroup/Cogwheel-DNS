@@ -79,20 +79,24 @@ export function PageHeader({
   title,
   description,
   actions,
+  showReload = true,
 }: {
   title: string;
   description?: string;
   actions?: React.ReactNode;
+  showReload?: boolean;
 }) {
   return (
     <header className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 @xl/page:mb-7">
       <h1 className="min-w-0 text-[2.125rem]/[1.08] font-[550] tracking-[-0.055em] text-foreground [overflow-wrap:anywhere] @xl/page:text-[2.75rem] @4xl/page:text-[3.25rem]">
         {title}
       </h1>
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        {actions}
-        <ReloadButton />
-      </div>
+      {actions || showReload ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {actions}
+          {showReload ? <ReloadButton /> : null}
+        </div>
+      ) : null}
       {description ? <p className="basis-full text-sm text-muted-foreground @xl/page:text-base">{description}</p> : null}
     </header>
   );

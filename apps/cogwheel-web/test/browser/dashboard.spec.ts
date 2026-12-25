@@ -248,31 +248,64 @@ async function checkAccessibility(page: Page) {
   expect(result.violations.map(({ id, nodes }) => ({ id, targets: nodes.map((n) => n.target) }))).toEqual([]);
 }
 
-for (const [path, expected] of [
-  ["/", "Your household is protected"], ["/activity", "doubleclick.net"], ["/devices", "Living room TV"],
-  ["/lists", "Set up AI review"], ["/settings", "Upstream servers"],
+// Hold responses until the assertions finish, then return requests to the
+// ordinary fixture and its same-origin checks. No fixed response delay.
+async function whilePending(page: Page, pattern: string, check: () => Promise<void>) {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(origin + pattern, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  try {
+    await check();
+  } finally {
+    release();
+  }
+}
+
+for (const [path, name, expected] of [
+  ["/", "Overview", "Your household is protected"],
+  ["/activity", "Activity", "doubleclick.net"],
+  ["/devices", "Devices", "Living room TV"],
+  ["/lists", "Lists", "Set up AI review"],
+  ["/settings", "Settings", "Upstream servers"],
 ]) {
-  test(path + " has an accessible loading state before data arrives", async ({ page }) => {
-    // Keep the placeholders on screen until axe finishes. Fall back to the
-    // fixture's normal request checks when the test releases the responses.
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => { release = resolve; });
-    await page.route(origin + "/api/v1/**", async (route) => {
-      await held;
-      await route.fallback();
+  if (path !== "/") {
+    test(path + " announces the destination while its script downloads", async ({ page }) => {
+      await page.goto(origin);
+      await expect(page.getByRole("slider", { name: "Hour" })).toBeVisible();
+      await whilePending(page, "/assets/*.js", async () => {
+        await page.getByRole("navigation").getByRole("link", { name, exact: true }).press("Enter");
+        const main = page.getByRole("main");
+        await expect(main.getByRole("progressbar", { name: "Loading" })).toHaveCount(1);
+        await expect(main.getByRole("heading", { level: 1, name, exact: true })).toBeVisible();
+        await expect(page).toHaveTitle(name + " · Cogwheel DNS");
+      });
+      await expect(page.getByText(expected, { exact: true }).first()).toBeVisible();
     });
+  }
+
+  test(path + " has an accessible loading state before data arrives", async ({ page }) => {
     const main = page.getByRole("main");
     const placeholder = main.locator('[data-slot="skeleton"]').first();
     const loading = main.getByRole("progressbar", { name: "Loading", exact: true });
-    try {
+    await whilePending(page, "/api/v1/**", async () => {
       await page.goto(origin + path);
-      await expect(main.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(main.getByRole("button", { name: "Reload", exact: true })).toBeVisible();
+      await expect(main.getByRole("heading", { level: 1, name, exact: true })).toBeVisible();
       await expect(placeholder).toBeVisible();
       await expect(loading).toHaveCount(1);
+      if (path === "/") {
+        await page.setViewportSize({ width: 320, height: 568 });
+        await page.emulateMedia({ colorScheme: "dark" });
+        await page.addStyleTag({ content: "html { font-size: 200% }" });
+        await main.focus();
+        await page.keyboard.press("PageDown");
+        await expect.poll(() => main.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+      }
       await checkAccessibility(page);
-    } finally {
-      release();
-    }
+    });
     await expect(page.getByText(expected, { exact: true }).first()).toBeVisible();
     await expect(placeholder).toBeHidden();
     await expect(loading).toHaveCount(0);
