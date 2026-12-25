@@ -5,12 +5,10 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time. The fields below are the ones that decide whether a bug
-        gets reproduced in ten minutes or sits open for a fortnight while we ask questions.
-
-        **Please do not report a security vulnerability here.** Issues are public. See
-        [SECURITY.md](https://github.com/thekozugroup/Cogwheel-DNS/blob/main/SECURITY.md)
-        instead.
+        **Issues are public.** Remove client addresses, private domains, keys and
+        personal details from logs and screenshots. Use example names in the steps.
+        Follow [the security policy](https://github.com/thekozugroup/Cogwheel-DNS/blob/main/SECURITY.md)
+        for a suspected vulnerability.
 
   - type: textarea
     id: what-happened
@@ -41,8 +39,7 @@ body:
     attributes:
       label: Cogwheel version
       description: |
-        The Settings page, or `curl -s localhost:8080/api/v1/settings`. If you are running
-        from a clone, the commit is more useful than the version.
+        Copy the version from Settings. For a source build, use `git rev-parse --short HEAD`.
       placeholder: 0.1.0 (or commit a1b2c3d)
     validations:
       required: true
@@ -69,9 +66,7 @@ body:
       description: |
         Your OS, `docker version --format '{{.Server.Version}}'`, and `uname -m`.
 
-        **arm64 versus x86_64 decides a surprising number of answers here.** The reference
-        target is a Raspberry Pi 5 and the aarch64 build is a separate CI job, so say which
-        one you are on even when it seems irrelevant.
+        For dashboard problems, include the browser, screen size and theme.
       render: text
       placeholder: |
         Raspberry Pi OS 12 (bookworm), aarch64
@@ -84,9 +79,9 @@ body:
     attributes:
       label: Which domain, and which list
       description: |
-        For anything shaped like "this site is broken" or "this should have been blocked",
-        this is the field that makes it reproducible: the exact name, what the Activity row's
-        verdict column says decided it, and whether a household or device rule exists for it.
+        If a public site is affected, check the Activity row's **Why?** menu item.
+        Include the list or rule that decided the query and whether it applies to one
+        device or everyone. Replace any private names with examples.
       placeholder: |
         cdn.example.com — Activity says "Blocked · HaGeZi Pro"
         Device rule: allow, on Kids' tablet. No household rule.
@@ -107,4 +102,4 @@ body:
     id: extra
     attributes:
       label: Anything else
-      description: Screenshots, your `.env` with the secrets removed, the list's URL — whatever you have.
+      description: Share only the relevant settings or a cropped screenshot. Keep your .env and private list URLs out of this form.

@@ -1,21 +1,18 @@
-# `false` removes the "Open a blank issue" escape hatch. Some reports genuinely do not fit
-# either form, and forcing them into one produces a worse report, not a better-filed one — but
-# the four links below cover the four things that arrive here and are not bugs, and a question
-# answered in Discussions is findable by the next person to ask it.
+# Offer public forms for bugs and feature requests. Keep reports about security private.
 blank_issues_enabled: false
 
 contact_links:
   - name: Security vulnerability
-    url: https://github.com/thekozugroup/Cogwheel-DNS/security/advisories/new
-    about: Report privately through a GitHub security advisory. Never in a public issue — Cogwheel sees every name your household resolves, and its control plane has no authentication.
+    url: https://github.com/thekozugroup/Cogwheel-DNS/blob/main/SECURITY.md#reporting-a-vulnerability
+    about: Read the private reporting instructions. Never post security details in a public issue.
 
   - name: A site is broken
     url: https://github.com/thekozugroup/Cogwheel-DNS/blob/main/docs/USING.md#when-a-site-breaks
-    about: Activity's row menu allows the name for everyone or for just that device, and a rule you write outranks every list. Open an issue only if that does not take effect.
+    about: Find the blocked name in Activity and allow it for one device or everyone.
 
-  - name: Question or setup help
-    url: https://github.com/thekozugroup/Cogwheel-DNS/discussions
-    about: '"How do I…" and "is this supposed to…" belong in Discussions, where other operators can find the answer later.'
+  - name: Setup and usage guides
+    url: https://github.com/thekozugroup/Cogwheel-DNS/blob/main/docs/README.md
+    about: Choose an installation method, check your first device or find a troubleshooting guide.
 
   - name: Deployment and configuration
     url: https://github.com/thekozugroup/Cogwheel-DNS/blob/main/docs/DEPLOYMENT.md
