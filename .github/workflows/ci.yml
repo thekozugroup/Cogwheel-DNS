@@ -76,14 +76,17 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: Install cross toolchain and emulator
+      # This job only compiles. The arm64 image runs on a native runner.
+      - name: Install the aarch64 cross toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-aarch64-linux-gnu qemu-user-static
+          sudo apt-get install -y gcc-aarch64-linux-gnu
 
       - name: Cross-compile the server
         env:
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+          CC_aarch64_unknown_linux_gnu: aarch64-linux-gnu-gcc
+          AR_aarch64_unknown_linux_gnu: aarch64-linux-gnu-ar
         run: cargo build --release --locked --target aarch64-unknown-linux-gnu -p cogwheel-server
 
   web:
